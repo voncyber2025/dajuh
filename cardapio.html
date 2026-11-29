@@ -86,6 +86,8 @@ main{max-width:760px;margin:-10px auto 0;padding:0 10px 20px;position:relative}
   .cd-grade{grid-template-columns:repeat(5,1fr)}
   .cd-grade.tres{grid-template-columns:repeat(3,1fr)}
 }
+
+.cd-msg{font-size:16px;line-height:1.5;max-width:420px;background:#e3f5ea;color:#1f6b3f;border-radius:12px;padding:12px 14px;font-weight:700}
 </style>
 </head>
 <body>
@@ -252,9 +254,14 @@ function aplicarEncomenda(e, op) {
     case "statusEncomenda": {
       const k = achar(op.id);
       if (!STATUS_ENCOMENDA[op.status]) throw new Error("Situação inválida");
+      if (op.status === "cancelado") {
+        const m = cTxt(op.motivo, 200);
+        if (!m) throw new Error("Informe o motivo do cancelamento");
+        k.motivoCancelamento = m; k.canceladaEm = agora;
+      } else if (k.status === "cancelado") { k.motivoCancelamento = ""; k.canceladaEm = null; }
       k.status = op.status;
       if (op.status === "sinal" && op.sinal != null && !isNaN(Number(op.sinal))) k.sinalPago = arred(Number(op.sinal));
-      k.historico.push({ em: agora, txt: "Situação: " + STATUS_ENCOMENDA[op.status] });
+      k.historico.push({ em: agora, txt: "Situação: " + STATUS_ENCOMENDA[op.status] + (op.status === "cancelado" ? " · Motivo: " + k.motivoCancelamento : "") });
       break;
     }
     case "editarEncomenda": {
@@ -270,6 +277,7 @@ function aplicarEncomenda(e, op) {
         k.sinalPago = v === null ? null : arred(v);
       }
       if (op.nota !== undefined) k.nota = cTxt(op.nota, 500);
+      if (op.producao !== undefined) { k.producao = !!op.producao; k.historico.push({ em: agora, txt: k.producao ? "Conferido · em produção" : "Produção desmarcada" }); }
       // Entrada (sinal): marcar como paga muda a etapa para "Sinal pago"; desmarcar volta para "Confirmado"
       if (op.entradaPaga === true) {
         if (!(k.sinalPago > 0)) throw new Error("Digite o valor da entrada");
@@ -529,18 +537,17 @@ function montarCardapio(raiz, opcoes) {
     const zap = modo === "cliente" ? linkWhats(WHATSAPP_JULIANA, textoPedido(enc, false)) : linkWhats(foneWhats(enc.telefone), textoPedido(enc, true));
     raiz.innerHTML = `<div class="cd"><div class="cd-sec cd-ok">
       <div style="font-size:54px">🎉</div>
-      <h2>${modo === "cliente" ? "Pedido recebido!" : "Encomenda salva!"}</h2>
+      <h2>${modo === "cliente" ? "Pedido concluído!" : "Encomenda salva!"}</h2>
+      ${modo === "cliente" ? '<p class="cd-msg">Seu pedido foi concluído e será conferido. Qualquer dúvida, entraremos em contato. 💕</p>' : ""}
       <p>Pedido nº <b>${enc.numero}</b> · festa em <b>${cdData(enc.festa)}</b></p>
-      ${enc.consultar ? '<div class="cd-aviso">⚠️ Tem itens com valor a consultar.' + (modo === "cliente" ? " A Juliana vai te passar o valor final." : "") + "</div>" : `<p>Total: <b>${cdBRL(enc.total)}</b></p>`}
-      ${modo === "cliente" ? "<p>Para agilizar, envie o resumo para a Juliana no WhatsApp:</p>" : ""}
-      <a class="cd-btn cd-whats" href="${zap}" target="_blank" rel="noopener">💬 ${modo === "cliente" ? "Enviar no WhatsApp da Juliana" : "Mandar resumo para o cliente"}</a>
+      ${enc.consultar ? '<div class="cd-aviso">⚠️ Tem itens com valor a consultar.' + (modo === "cliente" ? " Vamos te passar o valor final." : "") + "</div>" : `<p>Total: <b>${cdBRL(enc.total)}</b></p>`}
+      ${modo === "cliente" ? "" : `<a class="cd-btn cd-whats" href="${zap}" target="_blank" rel="noopener">💬 Mandar resumo para o cliente</a>`}
       <button type="button" class="cd-btn sec" data-acao="novo">${modo === "cliente" ? "Fazer outro pedido" : "Lançar outra encomenda"}</button>
       ${opcoes.depois ? '<button type="button" class="cd-btn sec" data-acao="depois">Ver encomendas agendadas</button>' : ""}
     </div></div>`;
     raiz.querySelector("[data-acao=novo]").onclick = () => { render(); window.scrollTo(0, 0); };
     if (opcoes.depois) raiz.querySelector("[data-acao=depois]").onclick = opcoes.depois;
     window.scrollTo(0, 0);
-    if (modo === "cliente") setTimeout(() => { try { window.location.href = zap; } catch {} }, 900);
   }
 
   render();

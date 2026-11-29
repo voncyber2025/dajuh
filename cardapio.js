@@ -146,9 +146,14 @@ export function aplicarEncomenda(e, op) {
     case "statusEncomenda": {
       const k = achar(op.id);
       if (!STATUS_ENCOMENDA[op.status]) throw new Error("Situação inválida");
+      if (op.status === "cancelado") {
+        const m = cTxt(op.motivo, 200);
+        if (!m) throw new Error("Informe o motivo do cancelamento");
+        k.motivoCancelamento = m; k.canceladaEm = agora;
+      } else if (k.status === "cancelado") { k.motivoCancelamento = ""; k.canceladaEm = null; }
       k.status = op.status;
       if (op.status === "sinal" && op.sinal != null && !isNaN(Number(op.sinal))) k.sinalPago = arred(Number(op.sinal));
-      k.historico.push({ em: agora, txt: "Situação: " + STATUS_ENCOMENDA[op.status] });
+      k.historico.push({ em: agora, txt: "Situação: " + STATUS_ENCOMENDA[op.status] + (op.status === "cancelado" ? " · Motivo: " + k.motivoCancelamento : "") });
       break;
     }
     case "editarEncomenda": {
@@ -164,6 +169,7 @@ export function aplicarEncomenda(e, op) {
         k.sinalPago = v === null ? null : arred(v);
       }
       if (op.nota !== undefined) k.nota = cTxt(op.nota, 500);
+      if (op.producao !== undefined) { k.producao = !!op.producao; k.historico.push({ em: agora, txt: k.producao ? "Conferido · em produção" : "Produção desmarcada" }); }
       // Entrada (sinal): marcar como paga muda a etapa para "Sinal pago"; desmarcar volta para "Confirmado"
       if (op.entradaPaga === true) {
         if (!(k.sinalPago > 0)) throw new Error("Digite o valor da entrada");
