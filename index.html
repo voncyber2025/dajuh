@@ -413,6 +413,24 @@ section[data-aba=novaEnc] .cd{--cd-topo:52px;--cd-baixo:70px}
 @media (min-width:820px){ .ped-grade{grid-template-columns:1.2fr 1fr;align-items:start} }
 @media (max-width:819px){ .abas-enc{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px!important} .etapa-btn{padding:8px 3px} .etapa-btn b{font-size:20px} .etapa-btn .n{font-size:10.5px} }
 @media (max-width:819px){ .enc-st{max-width:118px;font-size:11px} .trilha span{font-size:10.5px;line-height:1.15;text-align:center} }
+/* Ticket de produção (estilo cupom) */
+.tickets{display:flex;flex-wrap:wrap;gap:16px;justify-content:center}
+.ticket{width:300px;background:#fff;padding:16px 16px 12px;font-family:"Courier New",Courier,monospace;color:#222;font-size:13.5px;box-shadow:var(--sombra);border-radius:4px}
+.tk-tit{text-align:center;font-weight:700;font-size:15px;letter-spacing:.03em}
+.tk-sub{text-align:center;color:#777;font-size:12.5px;margin-top:4px}
+.tk-sep{border-top:1px dashed #999;margin:10px 0}
+.tk-sep2{border-top:1px dashed #ddd;margin:8px 0}
+.tk-lin{display:flex;justify-content:space-between;gap:10px;margin:5px 0;color:#666}
+.tk-lin b{color:#222;text-align:right}
+.tk-item b{display:block;font-size:14px;color:#222}
+.tk-obs{color:#c0392b;margin-top:3px}
+.tk-pe{text-align:center;color:#999;font-size:12px}
+@media print{
+  .tickets{display:block}
+  .ticket{box-shadow:none;border:0;margin:0 auto 6mm;width:72mm;padding:0;break-inside:avoid;page-break-inside:avoid}
+  .ticket + .ticket{border-top:1px dashed #999;padding-top:6mm}
+  .tk-obs{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
 /* Relatório do dia */
 .rel-cal-topo{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 .rel-cal-topo b{flex:1;text-align:center;font-size:15px}
@@ -818,7 +836,8 @@ nav.baixo button.ativa{color:var(--vermelho)}
         <div class="nav"><button id="relAnt" aria-label="Dia anterior">‹</button><span id="relLabel"></span><button id="relProx" aria-label="Próximo dia">›</button></div>
         <input type="date" id="relData" style="width:auto">
         <button class="btn sec" id="relHoje" style="padding:9px 14px">Hoje</button>
-        <button class="btn sec" id="relImprimir" style="padding:9px 14px;margin-left:auto">🖨 Imprimir / PDF</button>
+        <div class="chips" id="relModo" style="margin-left:auto"><button class="chip" data-rel-modo="relatorio">📋 Relatório</button><button class="chip" data-rel-modo="tickets">🎫 Tickets de produção</button></div>
+        <button class="btn sec" id="relImprimir" style="padding:9px 14px">🖨 Imprimir</button>
       </div>
       <div class="card bloco no-print" id="relCal"></div>
       <div id="relConteudo"></div>
@@ -2386,6 +2405,37 @@ function renderEncomendas() {
 
 /* ---------------- RELATÓRIO DO DIA ---------------- */
 let relDia = null; // AAAA-MM-DD
+let relModo = "relatorio"; // "relatorio" ou "tickets"
+
+// Ticket de produção: um por pedido, simples, sem preços (para a cozinha)
+function ticketsProducao(ks, q) {
+  const linhaItem = (i) => {
+    if (i.cat === "Doces tradicionais" || i.cat === "Doces gourmet") {
+      const total = parseInt(i.nome, 10) || 0, sab = i.detalhe.split(", ").filter(Boolean);
+      return `<div class="tk-item"><b>${total}x ${esc(i.cat)}</b>${sab.map((sb) => `<div class="tk-obs">» ${esc(sb)} (${Math.round(total / sab.length)})</div>`).join("")}</div>`;
+    }
+    if (i.cat === "Kit Festa") return `<div class="tk-item"><b>${i.qtd}x Kit Festa</b>${i.detalhe.split(" · ").map((x) => `<div class="tk-obs">» ${esc(x.replace(/^Bolo 15 pessoas \(massa ([^;]+); ([^)]+)\)$/, "Bolo 15 pessoas: massa $1 / $2").replace(/^./, (c) => c.toUpperCase()))}</div>`).join("")}</div>`;
+    const nome = i.cat === "Bolo" ? i.nome.replace(" (sabor especial)", "") : i.nome;
+    return `<div class="tk-item"><b>${i.qtd}x ${esc(nome)}</b>${i.detalhe ? `<div class="tk-obs">» ${esc(i.detalhe.replace(" · 3 camadas", "").replace(/ · /g, " / "))}</div>` : ""}</div>`;
+  };
+  return `<p class="dica no-print" style="text-align:center;margin:0 0 10px">${ks.length} ticket${ks.length > 1 ? "s" : ""} · ${q.nome} · em ordem de horário</p><div class="tickets">` + ks.map((k) => `
+    <div class="ticket">
+      <div class="tk-tit">🧾 TICKET DE PRODUÇÃO</div>
+      <div class="tk-sub">Da Juh · Pedido ${esc(k.codigo || k.numero)}</div>
+      <div class="tk-sep"></div>
+      <div class="tk-lin"><span>Retirada:</span><b>${esc(k.retirada || "—")}</b></div>
+      <div class="tk-lin"><span>Horário:</span><b>${esc(k.horario || "—")}</b></div>
+      <div class="tk-lin"><span>Data:</span><b>${new Date(k.festa + "T12:00:00").toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" }).replace(".", "")}</b></div>
+      <div class="tk-lin"><span>Cliente:</span><b>${esc(k.nome)}</b></div>
+      ${k.crianca ? `<div class="tk-lin"><span>Criança:</span><b>${esc(k.crianca)}${k.idade !== undefined && k.idade !== "" ? " · " + esc(k.idade) + " ano" + (Number(k.idade) === 1 ? "" : "s") : ""}</b></div>` : ""}
+      ${k.tema ? `<div class="tk-lin"><span>Tema:</span><b>${esc(k.tema)}</b></div>` : ""}
+      <div class="tk-sep"></div>
+      ${k.itens.map(linhaItem).join('<div class="tk-sep2"></div>')}
+      ${k.obs ? `<div class="tk-sep"></div><div class="tk-item"><b>Observação</b><div class="tk-obs">» ${esc(k.obs)}</div></div>` : ""}
+      <div class="tk-sep"></div>
+      <div class="tk-pe">Pedido ${esc(k.codigo || k.numero)} · Da Juh</div>
+    </div>`).join("") + "</div>";
+}
 let relMes = null; // primeiro dia do mês mostrado no calendário
 
 // Calendário do mês: dias com encomenda ficam marcados; tocar no dia abre o relatório dele
@@ -2421,6 +2471,8 @@ function renderRelEnc() {
     .sort((a, b) => (a.horario || "99:99").localeCompare(b.horario || "99:99") || a.numero - b.numero);
   const canc = estado.encomendas.filter((k) => k.festa === relDia && k.status === "cancelado").length;
   let html = `<div class="rel-topo"><h2>Encomendas do dia</h2><p>${q.nome} · ${q.rel}</p></div>`;
+  document.querySelectorAll("#relModo .chip").forEach((c) => c.classList.toggle("ativa", c.dataset.relModo === relModo));
+  if (relModo === "tickets") { $("#relConteudo").innerHTML = ks.length ? ticketsProducao(ks, q) : '<div class="card vazio">Nenhum pedido para este dia.</div>'; return; }
   if (!ks.length) { $("#relConteudo").innerHTML = html + `<div class="card vazio">Nenhuma encomenda para este dia.${canc ? ` (${canc} cancelada${canc > 1 ? "s" : ""})` : ""}</div>`; return; }
 
   const tot = ks.reduce((t, k) => t + encValor(k), 0), ent = ks.reduce((t, k) => t + encRecebido(k), 0);
@@ -3111,6 +3163,7 @@ $("#relProx").onclick = () => moverRel(1);
 $("#relHoje").onclick = () => { relDia = diaKey(new Date()); renderRelEnc(); };
 $("#relData").onchange = () => { if ($("#relData").value) { relDia = $("#relData").value; renderRelEnc(); } };
 $("#relImprimir").onclick = () => window.print();
+$("#relModo").onclick = (e) => { const c = e.target.closest("[data-rel-modo]"); if (!c) return; relModo = c.dataset.relModo; renderRelEnc(); };
 $("#copiarLink").onclick = async () => { try { await navigator.clipboard.writeText(linkCardapio()); toast("Link copiado"); } catch { await pedirTexto("Copie o link:", linkCardapio()); } };
 $("#btnRestaurar").onclick = () => { $("#arqRestaurar").value = ""; $("#arqRestaurar").click(); };
 $("#arqRestaurar").onchange = (e) => { const f = e.target.files[0]; if (f) restaurarBackup(f); };
