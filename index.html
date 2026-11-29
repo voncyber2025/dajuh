@@ -333,12 +333,11 @@ section[data-aba=inicio]{display:flex;align-items:center;justify-content:center}
 
 /* ============ ENCOMENDAS AGENDADAS ============ */
 section[data-aba=novaEnc] .cd{--cd-topo:52px;--cd-baixo:70px}
-.enc-topo{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
-.enc-topo .info{flex:1;min-width:220px}
-.enc-topo .info b{font-size:14px}
-.enc-topo .link{font-size:13px;color:var(--vermelho);font-weight:800;word-break:break-all}
-.enc-topo .btn{padding:9px 13px;font-size:13px}
-.enc-titulo{font-family:"Dancing Script",cursive;color:var(--vermelho);font-size:30px;margin:4px 0 8px}
+.enc-topo{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.enc-topo .info{flex:1;min-width:160px;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.enc-topo .link{color:var(--vermelho);font-weight:800}
+.enc-topo .btn{padding:7px 11px;font-size:12.5px}
+.enc-titulo{font-family:"Dancing Script",cursive;color:var(--vermelho);font-size:26px;margin:0 8px 0 0;line-height:1}
 .enc-dia{margin:14px 0 6px;font-weight:800;color:var(--vermelho);font-size:14px;display:flex;align-items:center;gap:8px}
 .enc-dia span{color:var(--suave);font-weight:700;font-size:12px}
 .enc-dia::after{content:"";flex:1;height:1px;background:var(--rosa-2)}
@@ -364,12 +363,15 @@ section[data-aba=novaEnc] .cd{--cd-topo:52px;--cd-baixo:70px}
 .motivos-c label{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--linha);border-radius:12px;background:var(--creme);font-size:14px;font-weight:700;color:var(--texto);cursor:pointer}
 .motivos-c input{width:18px;height:18px;accent-color:var(--zero)}
 .cancel-box{background:#f3eeee;border-radius:12px;padding:10px 12px;margin-top:10px;font-size:13.5px;color:#555}
-.abas-enc{margin:4px 0 8px;display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
-.etapa-btn{border:0;background:#fff;border-radius:14px;box-shadow:var(--sombra);padding:10px 6px;display:grid;justify-items:center;gap:1px;cursor:pointer;border-top:4px solid var(--c);color:var(--texto);transition:transform .1s}
+.abas-enc{margin:0 0 8px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) repeat(2,minmax(0,1.15fr));gap:6px}
+.etapa-btn{border:0;background:#fff;border-radius:12px;box-shadow:var(--sombra);padding:6px 4px 7px;display:grid;justify-items:center;gap:0;cursor:pointer;border-top:3px solid var(--c);color:var(--texto);transition:transform .1s;min-width:0}
+.etapa-btn .t1{display:flex;align-items:center;gap:5px}
+.etapa-btn.valor{cursor:default;border-top-style:dotted}
+.etapa-btn.valor:hover{transform:none}
 .etapa-btn:hover{transform:translateY(-2px)}
-.etapa-btn .ic{font-size:20px;line-height:1}
-.etapa-btn b{font-size:24px;line-height:1.1;color:var(--c)}
-.etapa-btn .n{font-size:11.5px;font-weight:800;text-align:center;line-height:1.15}
+.etapa-btn .ic{font-size:15px;line-height:1}
+.etapa-btn b{font-size:19px;line-height:1.15;color:var(--c);white-space:nowrap}
+.etapa-btn .n{font-size:10.5px;font-weight:800;text-align:center;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .etapa-btn.ativa{background:var(--c);color:#fff}
 .etapa-btn.ativa b{color:#fff}
 .pill.prod{background:#efe4fb;color:#6a3fb5}
@@ -411,7 +413,16 @@ section[data-aba=novaEnc] .cd{--cd-topo:52px;--cd-baixo:70px}
 .ped-grade{display:grid;gap:12px}
 .ped-grade .card h3{color:var(--vermelho);font-size:15px}
 @media (min-width:820px){ .ped-grade{grid-template-columns:1.2fr 1fr;align-items:start} }
-@media (max-width:819px){ .abas-enc{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px!important} .etapa-btn{padding:8px 3px} .etapa-btn b{font-size:20px} .etapa-btn .n{font-size:10.5px} }
+@media (max-width:819px){
+  .abas-enc{display:flex;overflow-x:auto;gap:5px;padding-bottom:3px;scrollbar-width:none}
+  .abas-enc::-webkit-scrollbar{display:none}
+  .etapa-btn{flex:0 0 auto;min-width:78px;padding:6px 8px}
+  .enc-titulo{font-size:22px;width:100%}
+  .enc-topo .info{display:none}
+  .semana-box .mes-topo{flex:1 1 100%!important;min-width:0}
+  .semana-box .mes-topo h3{font-size:12.5px!important;white-space:normal!important;min-width:0}
+  .enc-topo .btn{padding:6px 8px;font-size:11.5px}
+}
 @media (max-width:819px){ .enc-st{max-width:118px;font-size:11px} .trilha span{font-size:10.5px;line-height:1.15;text-align:center} }
 /* Ticket de produção (estilo cupom) */
 .tickets{display:flex;flex-wrap:wrap;gap:16px;justify-content:center}
@@ -480,16 +491,19 @@ section[data-aba=novaEnc] .cd{--cd-topo:52px;--cd-baixo:70px}
 .kcol.entregue .kcard{opacity:.85}
 .kcol.semana{background:linear-gradient(180deg,#fff4d6,rgba(255,255,255,.6))}
 .kcard .stp{font-size:10.5px;padding:1px 7px;border-radius:999px;font-weight:800;white-space:nowrap}
-.semana-box{background:linear-gradient(135deg,var(--vermelho),var(--vermelho-esc));color:#fff;border-radius:var(--raio);padding:12px 14px;margin-bottom:12px;box-shadow:var(--sombra)}
+.semana-box{background:linear-gradient(135deg,var(--vermelho),var(--vermelho-esc));color:#fff;border-radius:var(--raio);padding:6px 10px;margin-bottom:8px;box-shadow:var(--sombra);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.semana-box .mes-topo{margin:0!important;flex:0 0 auto}
+.semana-box .mes-topo h3{font-size:14px!important;white-space:nowrap}
+.semana-box .dias{flex:1;min-width:0;display:flex;gap:5px;overflow-x:auto;scrollbar-width:thin}
 .semana-box h3{margin:0;font-size:16px;color:#fff;flex:1;text-align:center}
 .mes-topo{display:flex;align-items:center;gap:8px;margin-bottom:8px}
-.mes-topo button{border:0;background:rgba(255,255,255,.18);color:#fff;width:32px;height:32px;border-radius:50%;font-size:18px;font-weight:800;cursor:pointer}
+.mes-topo button{border:0;background:rgba(255,255,255,.18);color:#fff;width:26px;height:26px;border-radius:50%;font-size:18px;font-weight:800;cursor:pointer}
 .semana-box.vazia .mes-topo{margin:0}
 .semana-box.vazia .mes-topo button{background:var(--rosa);color:var(--vermelho)}
-.semana-box .dia{display:grid;justify-items:center;text-align:center;min-width:64px!important;padding:6px 8px!important}
-.semana-box .dia b{font-size:20px!important;line-height:1}
+.semana-box .dia{display:grid;justify-items:center;text-align:center;min-width:52px!important;padding:3px 6px!important;flex:0 0 auto;border-radius:10px!important}
+.semana-box .dia b{font-size:15px!important;line-height:1}
 .semana-box .dia small{font-size:10.5px;opacity:.85;text-transform:uppercase;font-weight:800}
-.semana-box .dia span{font-size:11px!important;font-weight:800;white-space:nowrap}
+.semana-box .dia span{font-size:10px!important;font-weight:800;white-space:nowrap}
 .semana-box .dia.passou{opacity:.55}
 .semana-box .dia.sel{box-shadow:0 0 0 2px #f6d98a}
 .semana-box .dias{display:flex;gap:8px;flex-wrap:wrap}
@@ -813,16 +827,16 @@ nav.baixo button.ativa{color:var(--vermelho)}
     <!-- ============ CARDÁPIO DIGITAL · ENCOMENDAS AGENDADAS ============ -->
     <section data-aba="encomendas" class="hidden">
       <div class="semana-box" id="semanaEnc"></div>
-      <div class="card enc-topo">
-        <div class="info"><b>🔗 Link do Cardápio Digital para os clientes</b><div class="link" id="linkCardapio"></div></div>
+      <div class="enc-topo">
+        <h2 class="enc-titulo">Encomendas agendadas</h2>
+        <div class="info">🔗 <span class="link" id="linkCardapio"></span></div>
         <button class="btn sec" id="copiarLink">Copiar link</button>
         <a class="btn sec" id="zapLink" target="_blank" rel="noopener" style="text-decoration:none">💬 Enviar</a>
         <button class="btn sec" data-ir="relEnc">🧾 Relatório do dia</button>
         <button class="btn" data-ir="novaEnc">+ Nova encomenda</button>
       </div>
-      <h2 class="enc-titulo">Encomendas agendadas</h2>
-      <div class="resumo" id="resumoEnc"></div>
-      <div class="chips abas-enc" id="chipsEnc"></div>
+      <div class="hidden" id="resumoEnc"></div>
+      <div class="abas-enc" id="chipsEnc"></div>
       <div class="filtros" style="margin-top:6px"><div class="busca">🔍<input type="text" id="buscaEnc" placeholder="Buscar por cliente, tema, bairro…"></div></div>
       <div id="listaEnc"></div>
     </section>
@@ -2373,8 +2387,8 @@ function renderEncomendas() {
   const realizado = encomendasFaturadas().filter((x) => x.dia >= mIni && x.dia < mFim).reduce((t, x) => t + x.total, 0);
   const mesCurto = mesBanner.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "");
   $("#resumoEnc").innerHTML = `
-    <div class="card"><b>${todas.filter(encAtivo).length}</b><span>Em aberto</span></div>
     <div class="card clicavel" data-fenc="novo"><b style="color:#d97706">${todas.filter((k) => k.status === "novo").length}</b><span>🔍 A conferir</span></div>
+    <div class="card clicavel" data-fenc="sinal"><b style="color:var(--ok)">${todas.filter((k) => k.status === "sinal").length}</b><span>📅 Agendado</span></div>
     <div class="card"><b class="num">${kBRL(previsto)}</b><span>Previsto (a receber) · ${mesCurto}</span></div>
     <div class="card"><b class="num sobe">${kBRL(realizado)}</b><span>Realizado (recebido) · ${mesCurto}</span></div>`;
   // Botões das etapas, com a quantidade de pedidos em cada uma
@@ -2383,7 +2397,9 @@ function renderEncomendas() {
     : todas.filter((k) => k.status === st && (st !== "entregue" && st !== "cancelado" || k.festa >= limite30));
   const BOT = ETAPAS;
   $("#chipsEnc").innerHTML = BOT.map((e) => `<button type="button" class="etapa-btn${filtroEnc === e.status ? " ativa" : ""}" data-fenc="${e.status}" style="--c:${e.cor}">
-      <span class="ic">${e.ic}</span><b>${daEtapa(e.status).length}</b><span class="n">${e.nome}</span></button>`).join("");
+      <span class="t1"><span class="ic">${e.ic}</span><b>${daEtapa(e.status).length}</b></span><span class="n">${e.nome}</span></button>`).join("") +
+    `<div class="etapa-btn valor" style="--c:var(--texto)"><span class="t1"><b class="num">${kBRL(previsto)}</b></span><span class="n">Previsto · ${mesCurto}</span></div>
+     <div class="etapa-btn valor" style="--c:var(--ok)"><span class="t1"><b class="num">${kBRL(realizado)}</b></span><span class="n">Realizado · ${mesCurto}</span></div>`;
   const busca = $("#buscaEnc").value.trim().toLowerCase();
   const casa = (k) => !busca || [k.nome, k.tema, k.bairro, k.telefone, codEnc(k), k.crianca].join(" ").toLowerCase().includes(busca);
   const ordem = (a, b) => a.festa.localeCompare(b.festa) || (a.horario || "99").localeCompare(b.horario || "99");
