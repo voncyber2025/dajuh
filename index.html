@@ -385,6 +385,17 @@ section[data-aba=novaEnc] .cd{--cd-topo:52px;--cd-baixo:70px}
 .etapa-tit{display:flex;align-items:center;gap:8px;font-weight:800;font-size:14px;margin:14px 0 6px;color:var(--texto)}
 .etapa-tit i{width:10px;height:10px;border-radius:50%;background:var(--c)}
 .etapa-tit span{color:var(--suave);font-weight:700;font-size:12px;margin-left:auto}
+.enc-linha{display:grid;grid-template-columns:78px 118px minmax(120px,1.3fr) minmax(90px,1fr) 190px 150px;gap:10px;align-items:center;background:#fff;border-radius:10px;box-shadow:var(--sombra);padding:6px 10px;margin-bottom:5px;cursor:pointer;font-size:13.5px}
+.enc-linha>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.enc-linha:hover{box-shadow:0 0 0 2px var(--rosa-2),var(--sombra)}
+.enc-linha.atencao{background:#fffaf0;box-shadow:inset 3px 0 0 #e0a100,var(--sombra)}
+.enc-linha.cab{background:transparent;box-shadow:none;cursor:default;padding:0 10px 2px;font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--suave);margin-bottom:2px}
+.enc-linha .c-num{font-weight:800;color:var(--vermelho)}
+.enc-linha .c-nome{font-weight:700}
+.enc-linha .c-tema{color:var(--suave)}
+.enc-linha .c-valor{text-align:right;font-size:13px}
+.enc-linha.cab .c-valor{text-align:right;font-size:10.5px}
+.enc-linha .enc-st{max-width:none;width:100%!important;padding:5px 8px!important}
 .enc2{display:flex;align-items:center;gap:10px;background:#fff;border-radius:var(--raio);box-shadow:var(--sombra);padding:9px 10px;margin-bottom:7px;cursor:pointer}
 .enc2.atencao{background:#fffaf0;box-shadow:inset 3px 0 0 #e0a100,var(--sombra)}
 .enc2 .data{flex:0 0 52px;text-align:center;background:var(--rosa);border-radius:10px;padding:5px 2px;line-height:1.05;color:var(--vermelho)}
@@ -414,6 +425,10 @@ section[data-aba=novaEnc] .cd{--cd-topo:52px;--cd-baixo:70px}
 .ped-grade .card h3{color:var(--vermelho);font-size:15px}
 @media (min-width:820px){ .ped-grade{grid-template-columns:1.2fr 1fr;align-items:start} }
 @media (max-width:819px){
+  .enc-linha{grid-template-columns:62px 1fr auto;grid-template-areas:"num nome st" "data valor st";gap:1px 8px;padding:6px 8px;font-size:12.5px}
+  .enc-linha .c-num{grid-area:num} .enc-linha .c-nome{grid-area:nome} .enc-linha .c-data{grid-area:data;font-size:11.5px;color:var(--suave)}
+  .enc-linha .c-valor{grid-area:valor;text-align:left;font-size:12px} .enc-linha .enc-st{grid-area:st;width:108px!important;font-size:11px}
+  .enc-linha .c-tema,.enc-linha.cab{display:none}
   .abas-enc{display:flex;overflow-x:auto;gap:5px;padding-bottom:3px;scrollbar-width:none}
   .abas-enc::-webkit-scrollbar{display:none}
   .etapa-btn{flex:0 0 auto;min-width:78px;padding:6px 8px}
@@ -2357,21 +2372,22 @@ function quandoFesta(iso) {
   return { nome: nome[0].toUpperCase() + nome.slice(1), rel, dif };
 }
 
+// Uma linha por pedido: nº, data de retirada, cliente, tema, valor e etapa
 function cartaoEnc(k) {
-  const d = new Date(k.festa + "T12:00:00"), q = quandoFesta(k.festa);
-  const tot = encValor(k), pago = k.sinalPago || 0;
-  const cats = [...new Set(k.itens.map((i) => i.cat))].map((c) => ICONE_CAT[c] || "•").join(" ");
-  return `<div class="enc2${encAtencao(k) ? " atencao" : ""}" data-enc="${k.id}">
-    <div class="data"><b>${String(d.getDate()).padStart(2, "0")}</b><span>${d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "")}</span><small>${d.toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "")}</small></div>
-    <div class="info">
-      <div class="l1"><b>${codEnc(k)} · ${esc(k.nome)}</b>${encAtencao(k) ? '<span class="pill atencao">💲 Valor a combinar</span>' : ""}</div>
-      <div class="l2">${q.rel}${k.horario ? " · 🕒 " + esc(k.horario) : ""}${k.retirada ? " · 📍 " + esc(k.retirada) : ""}${k.crianca ? " · " + criancaEnc(k) : ""}${k.tema ? " · 🎈 " + esc(k.tema) : ""} · ${cats}</div>
-      ${k.status === "cancelado" && k.motivoCancelamento ? `<div class="l2" style="color:var(--zero)">✕ ${esc(k.motivoCancelamento)}</div>` : ""}
-      <div class="l3"><b class="num">${brl(tot)}${encAtencao(k) ? " + ?" : ""}</b>${k.pagoTotal ? ' · <span class="sobe"><b>✅ pago</b></span>' : pago ? ` · <span class="sobe">entrada ${brl(pago)}</span> · <span class="${tot - pago > 0 ? "desce" : "sobe"}">${tot - pago > 0 ? "falta " + brl(r2c(tot - pago)) : "quitado ✔"}</span>` : ""}</div>
-    </div>
+  const d = new Date(k.festa + "T12:00:00");
+  const tot = encValor(k);
+  const data = d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) + " " + d.toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "");
+  const sit = k.pagoTotal ? '<span class="sobe">✅ pago</span>' : k.sinalPago ? `<span class="desce">falta ${brl(r2c(tot - k.sinalPago))}</span>` : "";
+  return `<div class="enc-linha${encAtencao(k) ? " atencao" : ""}" data-enc="${k.id}" title="${esc(k.nome)}${k.tema ? " · " + esc(k.tema) : ""}">
+    <span class="c-num">${codEnc(k)}</span>
+    <span class="c-data"><b>${data}</b>${k.horario ? " · " + esc(k.horario) : ""}</span>
+    <span class="c-nome">${esc(k.nome)}</span>
+    <span class="c-tema">${esc(k.tema) || "—"}</span>
+    <span class="c-valor num"><b>${brl(tot)}${encAtencao(k) ? " +?" : ""}</b>${sit ? " " + sit : ""}</span>
     <select class="enc-st st-${k.status}" data-st-id="${k.id}" aria-label="Etapa da encomenda">${ETAPAS.map((e) => `<option value="${e.status}"${e.status === k.status ? " selected" : ""}>${e.nome}</option>`).join("")}</select>
   </div>`;
 }
+const CAB_ENC = `<div class="enc-linha cab"><span class="c-num">Nº pedido</span><span class="c-data">Retirada</span><span class="c-nome">Cliente</span><span class="c-tema">Tema</span><span class="c-valor">Valor</span><span class="c-st">Etapa</span></div>`;
 
 function renderEncomendas() {
   if (!$("#listaEnc")) return;
@@ -2415,7 +2431,7 @@ function renderEncomendas() {
     if (atual) html += `<div class="etapa-tit" style="--c:${atual.cor}"><i></i>${atual.ic} ${atual.nome} <span>${ks.length} · ${filtroEnc === "sinal" ? "falta receber " : ""}${brl(soma)}${filtroEnc === "entregue" || filtroEnc === "cancelado" ? " · últimos 30 dias" : ""}</span></div>`;
   }
   ks = ks.filter(casa).sort((a, b) => (filtroEnc === "entregue" || filtroEnc === "cancelado" ? -1 : 1) * ordem(a, b));
-  html += ks.map(cartaoEnc).join("") || '<div class="vazio">Nenhuma encomenda nesta etapa.</div>';
+  html += ks.length ? CAB_ENC + ks.map(cartaoEnc).join("") : '<div class="vazio">Nenhuma encomenda nesta etapa.</div>';
   $("#listaEnc").innerHTML = html;
 }
 
