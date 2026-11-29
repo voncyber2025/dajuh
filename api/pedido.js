@@ -20,7 +20,7 @@ export default async function handler(req, res) {
       return aplicarEncomenda(e, { tipo: "novaEncomenda", origem: "cliente", pedido: corpo.pedido });
     });
     const k = resultado;
-    return res.status(200).json({ ok: true, numero: k.numero, encomenda: { numero: k.numero, festa: k.festa, horario: k.horario, tema: k.tema, nome: k.nome, telefone: k.telefone, bairro: k.bairro, pagamento: k.pagamento, obs: k.obs, itens: k.itens, total: k.total, consultar: k.consultar } });
+    return res.status(200).json({ ok: true, numero: k.numero, codigo: k.codigo, encomenda: { numero: k.numero, codigo: k.codigo, festa: k.festa, horario: k.horario, retirada: k.retirada, crianca: k.crianca, idade: k.idade, tema: k.tema, nome: k.nome, telefone: k.telefone, bairro: k.bairro, pagamento: k.pagamento, obs: k.obs, itens: k.itens, total: k.total, consultar: k.consultar } });
   } catch (err) {
     return res.status(err.status || 400).json({ erro: err.message });
   }

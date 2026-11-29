@@ -88,6 +88,8 @@ main{max-width:760px;margin:-10px auto 0;padding:0 10px 20px;position:relative}
 }
 
 .cd-msg{font-size:16px;line-height:1.5;max-width:420px;background:#e3f5ea;color:#1f6b3f;border-radius:12px;padding:12px 14px;font-weight:700}
+.cd-falta,.cd-falta input{border-color:#c01f3a!important;box-shadow:0 0 0 3px rgba(192,31,58,.15);border-radius:12px}
+.cd-g-crianca{grid-template-columns:1fr 100px}
 </style>
 </head>
 <body>
@@ -159,6 +161,7 @@ const CARDAPIO = {
     { id: "bc-churros", cat: "Bem casado", nome: "Bem casado de churros (6x6cm)", preco: 5.5 },
   ],
   kit: { nome: "Kit Festa", preco: 220, inclui: ["Bolo para 15 pessoas", "25 docinhos", "100 salgadinhos", "Vela de brinde"] },
+  locaisRetirada: ["Loja", "Produção"],
   pagamentos: ["Pix", "Dinheiro", "Cartão de débito", "Cartão de crédito"],
   regras: ["Sinal de 50% do valor para confirmar a encomenda", "Cancelamento com 3 dias de antecedência"],
   retirada: "Rua Almirante Luiz Maria Piquet, 4 – Cordovil",
@@ -166,9 +169,9 @@ const CARDAPIO = {
 };
 
 const STATUS_ENCOMENDA = {
-  novo: "Novo",
-  confirmado: "Confirmado",
-  sinal: "Sinal pago",
+  novo: "A conferir",
+  confirmado: "Pendente",
+  sinal: "Agendado",
   entregue: "Entregue",
   cancelado: "Cancelado",
 };
@@ -222,16 +225,32 @@ function hojeISO() {
 }
 
 // Valida os dados do cliente + itens e devolve a encomenda pronta para guardar
-function montarEncomenda(p, origem) {
+// Dados da festa: todos obrigatórios
+function validarDadosFesta(p, origem) {
   const festa = String(p.festa || "");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(festa)) throw new Error("Informe a data da festa");
-  if (origem === "cliente" && festa < hojeISO()) throw new Error("A data da festa já passou");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(festa)) return "Informe a data da festa";
+  if (origem === "cliente" && festa < hojeISO()) return "A data da festa já passou";
+  if (!/^\d{2}:\d{2}$/.test(String(p.horario || ""))) return "Informe o horário de retirada";
+  if (!CARDAPIO.locaisRetirada.includes(p.retirada)) return "Escolha o local de retirada (Loja ou Produção)";
+  if (!cTxt(p.tema)) return "Informe o tema da festa";
+  if (!cTxt(p.crianca)) return "Informe o nome da criança";
+  const idade = Number(String(p.idade ?? "").replace(",", "."));
+  if (String(p.idade ?? "").trim() === "" || isNaN(idade) || idade < 0 || idade > 120) return "Informe a idade da criança";
+  if (!cTxt(p.nome)) return "Informe o nome do cliente";
+  if (cTxt(p.telefone).replace(/\D/g, "").length < 10) return "Informe o telefone com DDD";
+  if (!cTxt(p.bairro)) return "Informe o bairro";
+  return "";
+}
+
+function montarEncomenda(p, origem) {
+  const erro = validarDadosFesta(p, origem);
+  if (erro) throw new Error(erro);
+  const festa = String(p.festa);
   const nome = cTxt(p.nome, 80), telefone = cTxt(p.telefone, 30).replace(/[^\d()+\s-]/g, "");
-  if (!nome) throw new Error("Informe o nome");
-  if (telefone.replace(/\D/g, "").length < 10) throw new Error("Informe o telefone com DDD");
   const calc = calcularPedido(p.itens);
   return {
-    festa, horario: cTxt(p.horario, 10), tema: cTxt(p.tema, 80), nome, telefone, bairro: cTxt(p.bairro, 60),
+    festa, horario: cTxt(p.horario, 10), retirada: p.retirada, tema: cTxt(p.tema, 80), crianca: cTxt(p.crianca, 80), idade: cTxt(p.idade, 5),
+    nome, telefone, bairro: cTxt(p.bairro, 60),
     pagamento: CARDAPIO.pagamentos.includes(p.pagamento) ? p.pagamento : "",
     obs: cTxt(p.obs, 500), itens: calc.itens, total: calc.total, consultar: calc.consultar,
   };
@@ -247,7 +266,11 @@ function aplicarEncomenda(e, op) {
       const origem = op.origem === "cliente" ? "cliente" : "sistema";
       const dados = montarEncomenda(op.pedido || {}, origem);
       const numero = (e.encomendas.reduce((m, k) => Math.max(m, k.numero || 0), 0) || 0) + 1;
-      const nova = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), numero, criadoEm: agora, origem, ...dados, status: "novo", valorCombinado: null, sinalPago: null, nota: "", historico: [{ em: agora, txt: origem === "cliente" ? "Pedido feito pelo cliente no cardápio digital" : "Pedido lançado no sistema" }] };
+      // número do pedido: ano + sequência do ano (202601, 202602, …)
+      const ano = hojeISO().slice(0, 4);
+      const seq = e.encomendas.filter((k) => String(k.codigo || "").startsWith(ano)).reduce((m, k) => Math.max(m, Number(String(k.codigo).slice(4)) || 0), 0) + 1;
+      const codigo = ano + String(seq).padStart(2, "0");
+      const nova = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), numero, codigo, criadoEm: agora, origem, ...dados, status: "novo", valorCombinado: null, sinalPago: null, nota: "", historico: [{ em: agora, txt: origem === "cliente" ? "Pedido feito pelo cliente no cardápio digital" : "Pedido lançado no sistema" }] };
       e.encomendas.push(nova);
       return nova;
     }
@@ -323,8 +346,9 @@ function textoPedido(enc, paraCliente) {
   const L = [];
   L.push(paraCliente ? `Olá, ${enc.nome}! Aqui é a Juliana, da Da Juh 🎂 Seguem os dados da sua encomenda:` : `Olá, Juliana! Fiz um pedido pelo Cardápio Digital 🎂`);
   L.push("");
-  if (enc.numero) L.push(`*Pedido nº ${enc.numero}*`);
-  L.push(`📅 Festa: ${cdData(enc.festa)} (${cdSemana(enc.festa)})${enc.horario ? " · retirada às " + enc.horario : ""}`);
+  if (enc.numero || enc.codigo) L.push(`*Pedido nº ${codPedido(enc)}*`);
+  L.push(`📅 Festa: ${cdData(enc.festa)} (${cdSemana(enc.festa)})${enc.horario ? " · retirada às " + enc.horario : ""}${enc.retirada ? " na " + enc.retirada : ""}`);
+  if (enc.crianca) L.push(`🎂 ${enc.crianca}${enc.idade ? ` · ${enc.idade} ano${Number(enc.idade) === 1 ? "" : "s"}` : ""}`);
   if (enc.tema) L.push(`🎈 Tema: ${enc.tema}`);
   L.push(`👤 ${enc.nome} · ${enc.telefone}${enc.bairro ? " · " + enc.bairro : ""}`);
   L.push("");
@@ -343,6 +367,14 @@ function textoPedido(enc, paraCliente) {
   if (enc.obs) L.push(`📝 ${enc.obs}`);
   return L.join("\n");
 }
+// Número do pedido para mostrar (ano + sequência)
+const codPedido = (enc) => enc.codigo || String(enc.numero || "");
+// Mensagem curta que o cliente manda para a loja ao concluir
+function textoConfirmacaoLoja(enc) {
+  let t = `Olá! Fiz o pedido nº *${codPedido(enc)}* – ${enc.nome}.`;
+  if (enc.consultar) t += `\n⚠️ *Possui valores a confirmar.*`;
+  return t;
+}
 const linkWhats = (numero, texto) => `https://wa.me/${numero}?text=${encodeURIComponent(texto)}`;
 const foneWhats = (tel) => { let d = String(tel).replace(/\D/g, ""); if (d.length <= 11) d = "55" + d; return d; };
 
@@ -351,7 +383,8 @@ function montarCardapio(raiz, opcoes) {
   const RASCUNHO = "dajuh_cardapio_rascunho";
   let entradas = []; // bolos, pacotes de doces e kits já adicionados
   let unid = {}; // { id: quantidade }
-  let dados = { festa: "", horario: "", tema: "", nome: "", telefone: "", bairro: "", pagamento: "", obs: "" };
+  const DADOS_VAZIOS = { festa: "", horario: "", retirada: "", tema: "", crianca: "", idade: "", nome: "", telefone: "", bairro: "", pagamento: "", obs: "" };
+  let dados = { ...DADOS_VAZIOS };
   let sel = { tamanho: "", massa: "", recheios: [], kitMassa: "", kitRecheios: [], kitDocinho: "", trad: { pacote: 25, sabores: [] }, gourmet: { pacote: 25, sabores: [] } };
   const $c = (s) => raiz.querySelector(s);
 
@@ -431,7 +464,7 @@ function montarCardapio(raiz, opcoes) {
     return `<div class="cd-sec cd-resumo" id="cd-resumo"><h2>🧾 Seu pedido</h2>
       ${lista || '<p class="cd-vazio">Nenhum item ainda. Escolha acima o que você quer.</p>'}
       <div class="cd-total"><span>Total${r.consultar ? " (sem itens a consultar)" : ""}</span><b>${cdBRL(r.total)}</b></div>
-      ${r.consultar ? '<div class="cd-aviso">⚠️ Seu pedido tem itens com <b>valor a consultar</b>. A Juliana vai te chamar no WhatsApp com o valor final.</div>' : ""}
+      ${r.consultar ? '<div class="cd-aviso">⚠️ <b>Seu pedido possui valores a confirmar.</b> Vamos te passar o valor final.</div>' : ""}
       <div class="cd-passo"><b>Forma de pagamento</b></div><div class="cd-linha">${chips(C.pagamentos, [dados.pagamento], "pag")}</div>
       <label class="cd-campo">Observações<textarea id="cd-obs" rows="3" maxlength="500" placeholder="Ex.: escrever 'Parabéns Ana' no bolo, topo de bolo, alergias…">${cdEsc(dados.obs)}</textarea></label>
       <div class="cd-regras"><b>Regras</b>${C.regras.map((x) => `<div>• ${x}</div>`).join("")}<b style="margin-top:6px">Retirada no endereço</b><div>📍 ${C.retirada}</div><div class="cd-mini">${C.obsRetirada}</div></div>
@@ -445,15 +478,21 @@ function montarCardapio(raiz, opcoes) {
     const r = calc(), n = r.itens.reduce((s, i) => s + (i.cat === "Brownie" || i.cat === "Cupcake" || i.cat === "Bem casado" ? i.qtd : 1), 0);
     raiz.innerHTML = `<div class="cd">
       <div class="cd-sec" id="cd-dados"><h2>📅 Dados da festa</h2>
+        <p class="cd-sub">Todos os campos são obrigatórios.</p>
         <div class="cd-g2">
           <label class="cd-campo">Data da festa *<input type="date" id="cd-festa" min="${modo === "cliente" ? hoje() : ""}" value="${cdEsc(dados.festa)}"></label>
-          <label class="cd-campo">Horário de retirada<input type="time" id="cd-horario" value="${cdEsc(dados.horario)}"></label>
+          <label class="cd-campo">Horário de retirada *<input type="time" id="cd-horario" value="${cdEsc(dados.horario)}"></label>
         </div>
-        <label class="cd-campo">Tema da festa<input type="text" id="cd-tema" maxlength="80" placeholder="Ex.: Frozen, Futebol, Jardim…" value="${cdEsc(dados.tema)}"></label>
+        <div class="cd-campo" id="cd-retirada">Local de retirada *<div class="cd-linha">${chips(C.locaisRetirada, [dados.retirada], "ret")}</div></div>
+        <label class="cd-campo">Tema da festa *<input type="text" id="cd-tema" maxlength="80" placeholder="Ex.: Frozen, Futebol, Jardim…" value="${cdEsc(dados.tema)}"></label>
+        <div class="cd-g2 cd-g-crianca">
+          <label class="cd-campo">Nome da criança *<input type="text" id="cd-crianca" maxlength="80" value="${cdEsc(dados.crianca)}"></label>
+          <label class="cd-campo">Idade *<input type="number" id="cd-idade" min="0" max="120" inputmode="numeric" placeholder="anos" value="${cdEsc(dados.idade)}"></label>
+        </div>
         <label class="cd-campo">Nome do cliente *<input type="text" id="cd-nome" maxlength="80" autocomplete="name" value="${cdEsc(dados.nome)}"></label>
         <div class="cd-g2">
           <label class="cd-campo">Telefone (WhatsApp) *<input type="tel" id="cd-telefone" maxlength="30" inputmode="tel" autocomplete="tel" placeholder="(21) 90000-0000" value="${cdEsc(dados.telefone)}"></label>
-          <label class="cd-campo">Bairro<input type="text" id="cd-bairro" maxlength="60" value="${cdEsc(dados.bairro)}"></label>
+          <label class="cd-campo">Bairro *<input type="text" id="cd-bairro" maxlength="60" value="${cdEsc(dados.bairro)}"></label>
         </div>
       </div>
       <nav class="cd-nav">${CD_CATS.map((c) => `<button type="button" data-ir-cat="${c.id}">${c.ic} ${c.nome}</button>`).join("")}</nav>
@@ -465,7 +504,7 @@ function montarCardapio(raiz, opcoes) {
     salvarRascunho();
   }
   function lerDados() {
-    for (const k of ["festa", "horario", "tema", "nome", "telefone", "bairro"]) { const i = $c("#cd-" + k); if (i) dados[k] = i.value; }
+    for (const k of ["festa", "horario", "tema", "crianca", "idade", "nome", "telefone", "bairro"]) { const i = $c("#cd-" + k); if (i) dados[k] = i.value; }
     const o = $c("#cd-obs"); if (o) dados.obs = o.value;
   }
   function manterRolagem(fn) { const y = window.scrollY; fn(); window.scrollTo(0, y); }
@@ -496,6 +535,7 @@ function montarCardapio(raiz, opcoes) {
     if (d.kmassa) { sel.kitMassa = d.kmassa; return muda(); }
     if (d.krec) { alternar(sel.kitRecheios, d.krec, 2); return muda(); }
     if (d.kdoc) { sel.kitDocinho = d.kdoc; return muda(); }
+    if (d.ret) { dados.retirada = d.ret; return muda(); }
     if (d.pag) { dados.pagamento = dados.pagamento === d.pag ? "" : d.pag; return muda(); }
     if (d.pac) { const [l, q] = d.pac.split(":"); const s = sel[l === "tradicional" ? "trad" : "gourmet"]; s.pacote = Number(q); const max = C.doces[l].pacotes.find((p) => p.qtd === s.pacote).sabores; s.sabores = s.sabores.slice(0, max); return muda(); }
     for (const l of ["tradicional", "gourmet"]) if (d[l === "tradicional" ? "sabTradicional" : "sabGourmet"] !== undefined) {
@@ -522,32 +562,44 @@ function montarCardapio(raiz, opcoes) {
     }
     if (d.acao === "enviar") {
       const erroEl = $c("#cd-erro"); erroEl.textContent = "";
-      const falta = !dados.festa ? "Informe a data da festa" : !dados.nome.trim() ? "Informe o nome do cliente" : dados.telefone.replace(/\D/g, "").length < 10 ? "Informe o telefone com DDD" : !itensBrutos().length ? "Escolha pelo menos um item do cardápio" : "";
-      if (falta) { erroEl.textContent = falta; if (!itensBrutos().length) return; $c("#cd-dados").scrollIntoView({ behavior: "smooth" }); return; }
+      const faltaDados = validarDadosFesta(dados, modo);
+      const falta = faltaDados || (!itensBrutos().length ? "Escolha pelo menos um item do cardápio" : "");
+      raiz.querySelectorAll(".cd-falta").forEach((x) => x.classList.remove("cd-falta"));
+      if (falta) {
+        erroEl.textContent = falta;
+        if (faltaDados) {
+          const CAMPO = { "Informe a data da festa": "#cd-festa", "A data da festa já passou": "#cd-festa", "Informe o horário de retirada": "#cd-horario", "Escolha o local de retirada (Loja ou Produção)": "#cd-retirada", "Informe o tema da festa": "#cd-tema", "Informe o nome da criança": "#cd-crianca", "Informe a idade da criança": "#cd-idade", "Informe o nome do cliente": "#cd-nome", "Informe o telefone com DDD": "#cd-telefone", "Informe o bairro": "#cd-bairro" };
+          const el = $c(CAMPO[faltaDados]); if (el) { el.classList.add("cd-falta"); if (el.focus) el.focus({ preventScroll: true }); }
+          $c("#cd-dados").scrollIntoView({ behavior: "smooth" });
+        }
+        return;
+      }
       t.disabled = true; t.textContent = "Enviando…";
       try {
         const enc = await opcoes.enviar({ ...dados, itens: itensBrutos() }, $c("#cd-site").value);
-        limparRascunho(); entradas = []; unid = {}; dados = { festa: "", horario: "", tema: "", nome: "", telefone: "", bairro: "", pagamento: "", obs: "" };
+        limparRascunho(); entradas = []; unid = {}; dados = { ...DADOS_VAZIOS };
         sucesso(enc);
       } catch (err) { erroEl.textContent = err.message; t.disabled = false; t.textContent = modo === "cliente" ? "Enviar pedido" : "Salvar encomenda"; }
     }
   });
 
   function sucesso(enc) {
-    const zap = modo === "cliente" ? linkWhats(WHATSAPP_JULIANA, textoPedido(enc, false)) : linkWhats(foneWhats(enc.telefone), textoPedido(enc, true));
+    const zap = modo === "cliente" ? linkWhats(WHATSAPP_JULIANA, textoConfirmacaoLoja(enc)) : linkWhats(foneWhats(enc.telefone), textoPedido(enc, true));
     raiz.innerHTML = `<div class="cd"><div class="cd-sec cd-ok">
       <div style="font-size:54px">🎉</div>
       <h2>${modo === "cliente" ? "Pedido concluído!" : "Encomenda salva!"}</h2>
       ${modo === "cliente" ? '<p class="cd-msg">Seu pedido foi concluído e será conferido. Qualquer dúvida, entraremos em contato. 💕</p>' : ""}
-      <p>Pedido nº <b>${enc.numero}</b> · festa em <b>${cdData(enc.festa)}</b></p>
-      ${enc.consultar ? '<div class="cd-aviso">⚠️ Tem itens com valor a consultar.' + (modo === "cliente" ? " Vamos te passar o valor final." : "") + "</div>" : `<p>Total: <b>${cdBRL(enc.total)}</b></p>`}
-      ${modo === "cliente" ? "" : `<a class="cd-btn cd-whats" href="${zap}" target="_blank" rel="noopener">💬 Mandar resumo para o cliente</a>`}
+      <p>Pedido nº <b style="font-size:20px">${codPedido(enc)}</b> · festa em <b>${cdData(enc.festa)}</b></p>
+      ${enc.consultar ? '<div class="cd-aviso">⚠️ <b>Possui valores a confirmar.</b>' + (modo === "cliente" ? " Vamos te passar o valor final." : "") + "</div>" : `<p>Total: <b>${cdBRL(enc.total)}</b></p>`}
+      ${modo === "cliente" ? `<p style="font-weight:700">Para finalizar, envie o número do pedido para a loja:</p><a class="cd-btn cd-whats" href="${zap}" target="_blank" rel="noopener">📲 Enviar nº ${codPedido(enc)} para a loja</a>` : `<a class="cd-btn cd-whats" href="${zap}" target="_blank" rel="noopener">💬 Mandar resumo para o cliente</a>`}
       <button type="button" class="cd-btn sec" data-acao="novo">${modo === "cliente" ? "Fazer outro pedido" : "Lançar outra encomenda"}</button>
       ${opcoes.depois ? '<button type="button" class="cd-btn sec" data-acao="depois">Ver encomendas agendadas</button>' : ""}
     </div></div>`;
     raiz.querySelector("[data-acao=novo]").onclick = () => { render(); window.scrollTo(0, 0); };
     if (opcoes.depois) raiz.querySelector("[data-acao=depois]").onclick = opcoes.depois;
     window.scrollTo(0, 0);
+    // no celular, abre o WhatsApp com a mensagem pronta (o cliente só toca em enviar)
+    if (modo === "cliente") setTimeout(() => { try { window.open(zap, "_blank") || (window.location.href = zap); } catch {} }, 2500);
   }
 
   render();
