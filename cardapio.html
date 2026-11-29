@@ -282,8 +282,21 @@ function aplicarEncomenda(e, op) {
         if (!m) throw new Error("Informe o motivo do cancelamento");
         k.motivoCancelamento = m; k.canceladaEm = agora;
       } else if (k.status === "cancelado") { k.motivoCancelamento = ""; k.canceladaEm = null; }
+      // entrega: guarda o dia em que foi entregue (é a data que conta no faturamento)
+      if (op.status === "entregue") {
+        if (op.valorCombinado !== undefined && op.valorCombinado !== null && op.valorCombinado !== "") {
+          const v = Number(op.valorCombinado); if (isNaN(v) || v < 0) throw new Error("Valor inválido"); k.valorCombinado = arred(v);
+        }
+        if (k.consultar && k.valorCombinado == null) throw new Error("Informe o valor final antes de marcar como entregue");
+        k.entregueEm = agora;
+        if (!k.pagoTotal) { k.pagoTotal = true; k.pagoEm = agora; k.pagoNaEntrega = true; }
+      } else if (k.status === "entregue") {
+        k.entregueEm = null;
+        if (k.pagoNaEntrega) { k.pagoTotal = false; k.pagoEm = null; k.pagoNaEntrega = false; }
+      }
       k.status = op.status;
       if (op.status === "sinal" && op.sinal != null && !isNaN(Number(op.sinal))) k.sinalPago = arred(Number(op.sinal));
+      if (k.sinalPago > 0 && !k.sinalEm) k.sinalEm = agora; // dia em que a entrada foi recebida
       k.historico.push({ em: agora, txt: "Situação: " + STATUS_ENCOMENDA[op.status] + (op.status === "cancelado" ? " · Motivo: " + k.motivoCancelamento : "") });
       break;
     }
@@ -304,10 +317,18 @@ function aplicarEncomenda(e, op) {
       // Entrada (sinal): marcar como paga muda a etapa para "Sinal pago"; desmarcar volta para "Confirmado"
       if (op.entradaPaga === true) {
         if (!(k.sinalPago > 0)) throw new Error("Digite o valor da entrada");
+        if (!k.sinalEm) k.sinalEm = agora; // dia em que a entrada foi recebida
         if (k.status === "novo" || k.status === "confirmado") k.status = "sinal";
       } else if (op.entradaPaga === false) {
-        k.sinalPago = null;
+        k.sinalPago = null; k.sinalEm = null;
         if (k.status === "sinal") k.status = op.status === "novo" ? "novo" : "confirmado";
+      }
+      if (op.pedidoPago === true) {
+        if (k.consultar && k.valorCombinado == null) throw new Error("Informe o valor total combinado antes de marcar como pago");
+        if (!k.pagoTotal) { k.pagoTotal = true; k.pagoEm = agora; k.pagoNaEntrega = false; k.historico.push({ em: agora, txt: "Pedido pago · restante recebido" }); }
+        if (k.status === "novo" || k.status === "confirmado") k.status = "sinal";
+      } else if (op.pedidoPago === false && k.pagoTotal) {
+        k.pagoTotal = false; k.pagoEm = null; k.pagoNaEntrega = false; k.historico.push({ em: agora, txt: "Pedido pago desmarcado" });
       }
       if (op.festa !== undefined) { if (!/^\d{4}-\d{2}-\d{2}$/.test(op.festa)) throw new Error("Data inválida"); k.festa = op.festa; }
       if (op.horario !== undefined) k.horario = cTxt(op.horario, 10);

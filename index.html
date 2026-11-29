@@ -449,6 +449,8 @@ section[data-aba=novaEnc] .cd{--cd-topo:52px;--cd-baixo:70px}
 .entrada-ok{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:800;color:var(--texto);white-space:nowrap;cursor:pointer}
 .entrada-ok input{width:22px;height:22px;accent-color:var(--ok)}
 .entrada-box input[type=text]:disabled{opacity:.45}
+.pago-ok{margin-top:10px;padding:10px 12px;border-radius:12px;border:1px dashed var(--ok);background:#fff;flex-wrap:wrap}
+.pago-ok.on{background:var(--ok-bg);border-style:solid}
 .totais .entrada-box{display:grid}
 .totais .falta,.falta{display:grid;gap:3px;background:var(--creme);border-radius:12px;padding:10px 12px;margin-top:8px;font-size:13.5px}
 .falta div{display:flex;justify-content:space-between;gap:10px}
@@ -510,10 +512,13 @@ nav.baixo button .ic{font-size:18px;line-height:1}
 nav.baixo button.ativa{color:var(--vermelho)}
 
 /* Modal */
-.fundo{position:fixed;top:0;left:0;width:100vw;height:100vh;background:rgba(58,29,36,.45);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;z-index:50}
-.fundo>.modal{display:block;flex:0 0 auto;box-sizing:border-box}
-.modal{background:#fff;width:100%;max-width:480px;border-radius:20px 20px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto;animation:sobe .18s ease-out}
-.modal h3{margin:0 0 4px}
+/* Janelas (nomes próprios "dj-" e regras reforçadas para nenhuma extensão do navegador mudar o visual) */
+#fundo,#fundo2{position:fixed!important;top:0!important;left:0!important;right:auto!important;bottom:auto!important;width:100vw!important;height:100vh!important;margin:0!important;padding:0!important;transform:none!important;background:rgba(58,29,36,.45)!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:flex-end!important;z-index:50;overflow:hidden!important;opacity:1!important;visibility:visible!important}
+#fundo2{z-index:70}
+#fundo.hidden,#fundo2.hidden{display:none!important}
+#modal,#modal2{display:block!important;position:relative!important;top:auto!important;left:auto!important;flex:0 0 auto!important;box-sizing:border-box!important;background:#fff!important;width:100%!important;max-width:480px!important;height:auto!important;min-height:0!important;max-height:92vh!important;overflow-x:hidden!important;overflow-y:auto!important;margin:0!important;border-radius:20px 20px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom))!important;transform:none;opacity:1!important;visibility:visible!important;animation:sobe .18s ease-out}
+#modal2{max-width:400px!important}
+#modal h3,#modal2 h3{margin:0 0 4px}
 .acoes{display:flex;gap:8px;margin-top:6px}
 .acoes .btn{flex:1}
 @keyframes sobe{from{transform:translateY(30px);opacity:.4}to{transform:none;opacity:1}}
@@ -550,8 +555,8 @@ nav.baixo button.ativa{color:var(--vermelho)}
   .pdv{display:grid;grid-template-columns:1fr 380px;gap:18px;align-items:start}
   .pdv>*{min-width:0}
   .carrinho{position:sticky;top:80px}
-  .fundo{justify-content:center}
-  .modal{border-radius:20px}
+  #fundo,#fundo2{justify-content:center!important}
+  #modal,#modal2{border-radius:20px}
   .toast{bottom:28px}
   .duas-col{display:grid;grid-template-columns:380px 1fr;gap:20px;align-items:start}
   .fech-grade{display:grid;grid-template-columns:1fr 1fr;gap:14px}
@@ -837,8 +842,8 @@ nav.baixo button.ativa{color:var(--vermelho)}
   <nav class="baixo" id="abasBaixo"></nav>
 </div>
 
-<div class="fundo hidden" id="fundo"><div class="modal" id="modal"></div></div>
-<div class="fundo hidden" id="fundo2" style="z-index:70"><div class="modal" id="modal2" style="max-width:400px"></div></div>
+<div class="dj-fundo hidden" id="fundo" role="dialog" aria-modal="true"><div class="dj-janela" id="modal"></div></div>
+<div class="dj-fundo hidden" id="fundo2" role="dialog" aria-modal="true"><div class="dj-janela" id="modal2"></div></div>
 <div class="toast hidden" id="toast"></div>
 <div class="dica-g hidden" id="dicaG"></div>
 
@@ -1165,8 +1170,21 @@ function aplicarEncomenda(e, op) {
         if (!m) throw new Error("Informe o motivo do cancelamento");
         k.motivoCancelamento = m; k.canceladaEm = agora;
       } else if (k.status === "cancelado") { k.motivoCancelamento = ""; k.canceladaEm = null; }
+      // entrega: guarda o dia em que foi entregue (é a data que conta no faturamento)
+      if (op.status === "entregue") {
+        if (op.valorCombinado !== undefined && op.valorCombinado !== null && op.valorCombinado !== "") {
+          const v = Number(op.valorCombinado); if (isNaN(v) || v < 0) throw new Error("Valor inválido"); k.valorCombinado = arred(v);
+        }
+        if (k.consultar && k.valorCombinado == null) throw new Error("Informe o valor final antes de marcar como entregue");
+        k.entregueEm = agora;
+        if (!k.pagoTotal) { k.pagoTotal = true; k.pagoEm = agora; k.pagoNaEntrega = true; }
+      } else if (k.status === "entregue") {
+        k.entregueEm = null;
+        if (k.pagoNaEntrega) { k.pagoTotal = false; k.pagoEm = null; k.pagoNaEntrega = false; }
+      }
       k.status = op.status;
       if (op.status === "sinal" && op.sinal != null && !isNaN(Number(op.sinal))) k.sinalPago = arred(Number(op.sinal));
+      if (k.sinalPago > 0 && !k.sinalEm) k.sinalEm = agora; // dia em que a entrada foi recebida
       k.historico.push({ em: agora, txt: "Situação: " + STATUS_ENCOMENDA[op.status] + (op.status === "cancelado" ? " · Motivo: " + k.motivoCancelamento : "") });
       break;
     }
@@ -1187,10 +1205,18 @@ function aplicarEncomenda(e, op) {
       // Entrada (sinal): marcar como paga muda a etapa para "Sinal pago"; desmarcar volta para "Confirmado"
       if (op.entradaPaga === true) {
         if (!(k.sinalPago > 0)) throw new Error("Digite o valor da entrada");
+        if (!k.sinalEm) k.sinalEm = agora; // dia em que a entrada foi recebida
         if (k.status === "novo" || k.status === "confirmado") k.status = "sinal";
       } else if (op.entradaPaga === false) {
-        k.sinalPago = null;
+        k.sinalPago = null; k.sinalEm = null;
         if (k.status === "sinal") k.status = op.status === "novo" ? "novo" : "confirmado";
+      }
+      if (op.pedidoPago === true) {
+        if (k.consultar && k.valorCombinado == null) throw new Error("Informe o valor total combinado antes de marcar como pago");
+        if (!k.pagoTotal) { k.pagoTotal = true; k.pagoEm = agora; k.pagoNaEntrega = false; k.historico.push({ em: agora, txt: "Pedido pago · restante recebido" }); }
+        if (k.status === "novo" || k.status === "confirmado") k.status = "sinal";
+      } else if (op.pedidoPago === false && k.pagoTotal) {
+        k.pagoTotal = false; k.pagoEm = null; k.pagoNaEntrega = false; k.historico.push({ em: agora, txt: "Pedido pago desmarcado" });
       }
       if (op.festa !== undefined) { if (!/^\d{4}-\d{2}-\d{2}$/.test(op.festa)) throw new Error("Data inválida"); k.festa = op.festa; }
       if (op.horario !== undefined) k.horario = cTxt(op.horario, 10);
@@ -1977,20 +2003,34 @@ function periodo(tipo, offset) {
   return { ini, fim, label };
 }
 
-// Encomendas do Cardápio Digital que já foram ENTREGUES contam como venda, na data da festa
+// Recebimentos das encomendas: o dinheiro conta no faturamento no DIA EM QUE FOI RECEBIDO.
+// • Entrada: conta no dia em que foi paga.  • Restante: conta no dia da entrega.
+// Encomendas canceladas não entram.
 const PAG_ENC = { "Pix": "pix", "Dinheiro": "dinheiro", "Cartão de débito": "debito", "Cartão de crédito": "credito" };
 function encomendasFaturadas() {
-  return estado.encomendas.filter((k) => k.status === "entregue").map((k) => {
+  const L = [];
+  for (const k of estado.encomendas) {
+    if (k.status === "cancelado") continue;
     const total = encValor(k), conhecidos = k.itens.reduce((t, i) => t + (i.preco || 0), 0);
     const nCons = k.itens.filter((i) => i.consultar).length, dif = total - conhecidos;
-    const itens = k.itens.map((i) => {
-      let valor = i.preco || 0;
-      if (nCons) { if (i.consultar) valor = dif / nCons; } else if (conhecidos) valor += dif * (valor / conhecidos);
-      return { prodId: "enc:" + i.cat + ":" + i.nome, nome: i.nome, cat: i.cat, qtd: i.qtd, valor: r2c(valor) };
-    });
-    const d = new Date(k.festa + "T12:00:00");
-    return { enc: k, data: d, iso: d.toISOString(), total, pagamento: PAG_ENC[k.pagamento] || "outro", itens };
-  });
+    // valor de cada item dentro do total da encomenda
+    const base = k.itens.map((i) => { let v = i.preco || 0; if (nCons) { if (i.consultar) v = dif / nCons; } else if (conhecidos) v += dif * (v / conhecidos); return v; });
+    const parte = (valor, comQtd) => k.itens.map((i, n) => ({ prodId: "enc:" + i.cat + ":" + i.nome, nome: i.nome, cat: i.cat, qtd: comQtd ? i.qtd : 0, valor: r2c(total ? base[n] * (valor / total) : 0) }));
+    const pag = PAG_ENC[k.pagamento] || "outro";
+    const entrada = k.sinalPago > 0 ? Math.min(k.sinalPago, total || k.sinalPago) : 0;
+    if (entrada) {
+      const quando = k.sinalEm || ((k.historico || []).find((h) => /Sinal pago|Agendado/.test(h.txt)) || {}).em || k.criadoEm;
+      const d = new Date(quando);
+      L.push({ enc: k, tipo: "entrada", data: d, iso: d.toISOString(), dia: diaKey(d), total: r2c(entrada), pagamento: pag, itens: parte(entrada, !(k.pagoTotal || k.status === "entregue") || total - entrada <= 0) });
+    }
+    if (k.pagoTotal || k.status === "entregue") {
+      const resto = r2c(total - entrada);
+      const quando = k.pagoEm || k.entregueEm || k.festa + "T12:00:00";
+      const d = new Date(quando);
+      if (resto > 0 || !entrada) L.push({ enc: k, tipo: "saldo", data: d, iso: d.toISOString(), dia: diaKey(d), total: resto, pagamento: pag, itens: parte(resto, true) });
+    }
+  }
+  return L;
 }
 
 function relatorio(ini, fim) {
@@ -2054,7 +2094,7 @@ function relatorio(ini, fim) {
   // dias com venda (trabalhados) e folgas marcadas no período
   const diasVenda = new Set(vendas.map((v) => diaKey(new Date(v.data))));
   for (const m of movs) if (m.movimento === "saida" && (m.motivo || "venda") === "venda") diasVenda.add(diaKey(new Date(m.data)));
-  for (const x of R.listaEnc) diasVenda.add(x.enc.festa);
+  for (const x of R.listaEnc) diasVenda.add(x.dia);
   R.trabalhados = diasVenda.size;
   R.folgas = (estado.folgas || []).filter((f) => f.data >= diaKey(ini) && f.data < diaKey(fim)).length;
   R.mediaDia = R.trabalhados ? R.faturamento / R.trabalhados : 0;
@@ -2104,7 +2144,7 @@ function renderFechamento() {
   $("#relatorio").innerHTML = topo + `
     <div class="resumo">
       <div class="card"><b class="num">${brl(R.faturamento)}</b><span>Faturamento</span>${comp}</div>
-      <div class="card"><b class="num">${R.nVendas}</b><span>Vendas efetivadas</span><em class="${R.canceladas ? "desce" : ""}" style="${R.canceladas ? "" : "color:var(--suave)"}">${R.canceladas} cancelada(s)</em>${R.nEnc ? `<em style="color:var(--azul)">+ ${R.nEnc} encomenda${R.nEnc > 1 ? "s" : ""} · ${brl(R.valorEnc)}</em>` : ""}</div>
+      <div class="card"><b class="num">${R.nVendas}</b><span>Vendas efetivadas</span><em class="${R.canceladas ? "desce" : ""}" style="${R.canceladas ? "" : "color:var(--suave)"}">${R.canceladas} cancelada(s)</em>${R.nEnc ? `<em style="color:var(--azul)">+ ${R.nEnc} recebimento${R.nEnc > 1 ? "s" : ""} de encomenda · ${brl(R.valorEnc)}</em>` : ""}</div>
       <div class="card"><b class="num">${brl(R.ticket)}</b><span>Ticket médio</span></div>
       <div class="card"><b class="num">${R.itens}</b><span>Itens vendidos</span><em style="color:var(--suave)">${R.entradas} produzidos/comprados</em></div>
     </div>
@@ -2145,8 +2185,8 @@ function renderFechamento() {
       ${R.listaEfetivadas.length ? `<details ${R.listaEfetivadas.length <= 15 ? "open" : ""}><summary class="dica no-print" style="cursor:pointer">Mostrar / esconder a lista</summary>${R.listaEfetivadas.map((v) => linhaVenda(v, true, perTipo !== "dia")).join("")}</details>` : '<div class="vazio">Nenhuma venda efetivada no período.</div>'}
     </div>
 
-    <div class="card bloco"><h3>🎂 Encomendas entregues (Cardápio Digital) <span class="pill azul">${R.nEnc} · ${brl(R.valorEnc)}</span></h3>
-      ${R.listaEnc.length ? R.listaEnc.map((x) => `<div class="mov clicavel" data-enc="${x.enc.id}"><div class="info"><b>${codEnc(x.enc)} · ${esc(x.enc.nome)}</b><span>${dataCurta(x.data)} · ${x.enc.itens.map((i) => (i.qtd > 1 ? i.qtd + "× " : "") + esc(i.nome)).join(", ")}${x.enc.pagamento ? " · " + esc(x.enc.pagamento) : ""}</span></div><div class="valor num">${brl(x.total)}</div></div>`).join("") : '<div class="vazio">Nenhuma encomenda entregue no período.</div>'}
+    <div class="card bloco"><h3>🎂 Recebimentos de encomendas (Cardápio Digital) <span class="pill azul">${R.nEnc} · ${brl(R.valorEnc)}</span></h3>
+      ${R.listaEnc.length ? R.listaEnc.map((x) => `<div class="mov clicavel" data-enc="${x.enc.id}"><div class="info"><b>${codEnc(x.enc)} · ${esc(x.enc.nome)} <span class="pill ${x.tipo === "entrada" ? "ok" : "azul"}">${x.tipo === "entrada" ? "Entrada" : x.enc.pagoNaEntrega ? "Restante na entrega" : "Restante pago"}</span></b><span>${dataCurta(x.data)} · ${x.enc.itens.map((i) => (i.qtd > 1 ? i.qtd + "× " : "") + esc(i.nome)).join(", ")}${x.enc.pagamento ? " · " + esc(x.enc.pagamento) : ""}</span></div><div class="valor num">${brl(x.total)}</div></div>`).join("") : '<div class="vazio">Nenhum recebimento de encomenda no período.</div>'}
     </div>
 
     <div class="card bloco"><h3>Vendas canceladas <span class="pill zero">${R.canceladas} · ${brl(R.totalCanceladas)}</span></h3>
@@ -2170,7 +2210,7 @@ function calendarioMes(P) {
   for (const m of estado.movs) if (m.movimento === "saida" && (m.motivo || "venda") === "venda") {
     const k = diaKey(new Date(m.data)); fat[k] = (fat[k] || 0) + m.qtd * (m.preco ?? prodPorId()[m.prodId]?.preco ?? 0);
   }
-  for (const x of encomendasFaturadas()) fat[x.enc.festa] = (fat[x.enc.festa] || 0) + x.total;
+  for (const x of encomendasFaturadas()) fat[x.dia] = (fat[x.dia] || 0) + x.total;
   const curto = (v) => v >= 1000 ? "R$" + (v / 1000).toFixed(1).replace(".", ",") + "k" : "R$" + Math.round(v);
   let html = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"].map((d) => `<div class="sem">${d}</div>`).join("");
   const vazios = (P.ini.getDay() + 6) % 7;
@@ -2220,7 +2260,7 @@ function baixarCSV() {
   L.push(["Faturamento", n(R.faturamento)]);
   L.push(["Vendas efetivadas", R.nVendas, n(R.vendasCaixa)]);
   L.push(["Vendas canceladas", R.canceladas, n(R.totalCanceladas)]);
-  L.push(["Encomendas entregues (Cardápio Digital)", R.nEnc, n(R.valorEnc)]);
+  L.push(["Recebimentos de encomendas (Cardápio Digital)", R.nEnc, n(R.valorEnc)]);
   L.push(["Ticket médio", n(R.ticket)]);
   L.push(["Itens vendidos", R.itens]);
   if (perTipo !== "dia") L.push(["Dias com venda", R.trabalhados], ["Folgas", R.folgas], ["Média por dia com venda", n(R.mediaDia)]);
@@ -2243,8 +2283,8 @@ function baixarCSV() {
   };
   listaCSV("VENDAS EFETIVADAS", R.listaEfetivadas);
   listaCSV("VENDAS CANCELADAS", R.listaCanceladas);
-  L.push([]); L.push(["ENCOMENDAS ENTREGUES"]); L.push(["Data da festa", "Pedido", "Cliente", "Itens", "Pagamento", "Valor"]);
-  for (const x of R.listaEnc) L.push([x.data.toLocaleDateString("pt-BR"), codEnc(x.enc), x.enc.nome, x.enc.itens.map((i) => `${i.qtd}x ${i.nome}`).join(", "), x.enc.pagamento || "", n(x.total)]);
+  L.push([]); L.push(["RECEBIMENTOS DE ENCOMENDAS"]); L.push(["Data do recebimento", "Tipo", "Pedido", "Cliente", "Itens", "Pagamento", "Valor"]);
+  for (const x of R.listaEnc) L.push([x.data.toLocaleDateString("pt-BR"), x.tipo === "entrada" ? "Entrada" : "Restante na entrega", codEnc(x.enc), x.enc.nome, x.enc.itens.map((i) => `${i.qtd}x ${i.nome}`).join(", "), x.enc.pagamento || "", n(x.total)]);
   const csv = "﻿" + L.map((l) => l.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(";")).join("\r\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
@@ -2270,6 +2310,7 @@ const codEnc = (k) => "#" + (k.codigo || k.numero); // número do pedido: ano + 
 const criancaEnc = (k) => k.crianca ? `👶 ${esc(k.crianca)}${k.idade !== undefined && k.idade !== "" ? ` (${esc(k.idade)} ano${Number(k.idade) === 1 ? "" : "s"})` : ""}` : "";
 const encAtivo = (k) => k.status !== "cancelado" && k.status !== "entregue";
 const encAtencao = (k) => encAtivo(k) && k.consultar && k.valorCombinado == null;
+const encRecebido = (k) => (k.pagoTotal ? (k.valorCombinado != null ? k.valorCombinado : k.total) : k.sinalPago || 0); // quanto já entrou
 const encValor = (k) => (k.valorCombinado != null ? k.valorCombinado : k.total);
 const encProximas = () => estado.encomendas.filter((k) => encAtivo(k) && k.festa >= diaKey(new Date()));
 const linkCardapio = () => location.origin + "/cardapio";
@@ -2293,7 +2334,7 @@ function cartaoEnc(k) {
       <div class="l1"><b>${codEnc(k)} · ${esc(k.nome)}</b>${encAtencao(k) ? '<span class="pill atencao">💲 Valor a combinar</span>' : ""}</div>
       <div class="l2">${q.rel}${k.horario ? " · 🕒 " + esc(k.horario) : ""}${k.retirada ? " · 📍 " + esc(k.retirada) : ""}${k.crianca ? " · " + criancaEnc(k) : ""}${k.tema ? " · 🎈 " + esc(k.tema) : ""} · ${cats}</div>
       ${k.status === "cancelado" && k.motivoCancelamento ? `<div class="l2" style="color:var(--zero)">✕ ${esc(k.motivoCancelamento)}</div>` : ""}
-      <div class="l3"><b class="num">${brl(tot)}${encAtencao(k) ? " + ?" : ""}</b>${pago ? ` · <span class="sobe">entrada ${brl(pago)}</span> · <span class="${tot - pago > 0 ? "desce" : "sobe"}">${tot - pago > 0 ? "falta " + brl(r2c(tot - pago)) : "quitado ✔"}</span>` : ""}</div>
+      <div class="l3"><b class="num">${brl(tot)}${encAtencao(k) ? " + ?" : ""}</b>${k.pagoTotal ? ' · <span class="sobe"><b>✅ pago</b></span>' : pago ? ` · <span class="sobe">entrada ${brl(pago)}</span> · <span class="${tot - pago > 0 ? "desce" : "sobe"}">${tot - pago > 0 ? "falta " + brl(r2c(tot - pago)) : "quitado ✔"}</span>` : ""}</div>
     </div>
     <select class="enc-st st-${k.status}" data-st-id="${k.id}" aria-label="Etapa da encomenda">${ETAPAS.map((e) => `<option value="${e.status}"${e.status === k.status ? " selected" : ""}>${e.nome}</option>`).join("")}</select>
   </div>`;
@@ -2309,14 +2350,14 @@ function renderEncomendas() {
   // Previsto e realizado do mês mostrado no calendário do topo
   const mIni = diaKey(mesBanner), mFim = diaKey(new Date(mesBanner.getFullYear(), mesBanner.getMonth() + 1, 1));
   const doMes = todas.filter((k) => k.festa >= mIni && k.festa < mFim && k.status !== "cancelado");
-  const previsto = doMes.reduce((t, k) => t + encValor(k), 0);
-  const realizado = doMes.filter((k) => k.status === "entregue").reduce((t, k) => t + encValor(k), 0);
+  const previsto = doMes.filter((k) => k.status !== "entregue" && !k.pagoTotal).reduce((t, k) => t + Math.max(0, encValor(k) - (k.sinalPago || 0)), 0);
+  const realizado = encomendasFaturadas().filter((x) => x.dia >= mIni && x.dia < mFim).reduce((t, x) => t + x.total, 0);
   const mesCurto = mesBanner.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "");
   $("#resumoEnc").innerHTML = `
     <div class="card"><b>${todas.filter(encAtivo).length}</b><span>Em aberto</span></div>
     <div class="card clicavel" data-fenc="novo"><b style="color:#d97706">${todas.filter((k) => k.status === "novo").length}</b><span>🔍 A conferir</span></div>
-    <div class="card"><b class="num">${kBRL(previsto)}</b><span>Previsto · ${mesCurto}</span></div>
-    <div class="card"><b class="num sobe">${kBRL(realizado)}</b><span>Realizado · ${mesCurto}</span></div>`;
+    <div class="card"><b class="num">${kBRL(previsto)}</b><span>Previsto (a receber) · ${mesCurto}</span></div>
+    <div class="card"><b class="num sobe">${kBRL(realizado)}</b><span>Realizado (recebido) · ${mesCurto}</span></div>`;
   // Botões das etapas, com a quantidade de pedidos em cada uma
   const limite30 = (() => { const d = new Date(); d.setDate(d.getDate() - 30); return diaKey(d); })();
   const daEtapa = (st) => st === "atencao" ? aten
@@ -2335,7 +2376,7 @@ function renderEncomendas() {
     ks = todas.filter((k) => k.festa === umDia && k.status === "sinal");
   } else {
     ks = daEtapa(filtroEnc);
-    const soma = ks.reduce((t, k) => t + encValor(k) - (filtroEnc === "sinal" ? k.sinalPago || 0 : 0), 0);
+    const soma = ks.reduce((t, k) => t + encValor(k) - (filtroEnc === "sinal" ? encRecebido(k) : 0), 0);
     if (atual) html += `<div class="etapa-tit" style="--c:${atual.cor}"><i></i>${atual.ic} ${atual.nome} <span>${ks.length} · ${filtroEnc === "sinal" ? "falta receber " : ""}${brl(soma)}${filtroEnc === "entregue" || filtroEnc === "cancelado" ? " · últimos 30 dias" : ""}</span></div>`;
   }
   ks = ks.filter(casa).sort((a, b) => (filtroEnc === "entregue" || filtroEnc === "cancelado" ? -1 : 1) * ordem(a, b));
@@ -2382,12 +2423,12 @@ function renderRelEnc() {
   let html = `<div class="rel-topo"><h2>Encomendas do dia</h2><p>${q.nome} · ${q.rel}</p></div>`;
   if (!ks.length) { $("#relConteudo").innerHTML = html + `<div class="card vazio">Nenhuma encomenda para este dia.${canc ? ` (${canc} cancelada${canc > 1 ? "s" : ""})` : ""}</div>`; return; }
 
-  const tot = ks.reduce((t, k) => t + encValor(k), 0), ent = ks.reduce((t, k) => t + (k.sinalPago || 0), 0);
+  const tot = ks.reduce((t, k) => t + encValor(k), 0), ent = ks.reduce((t, k) => t + encRecebido(k), 0);
   const aten = ks.filter(encAtencao).length;
   html += `<div class="resumo">
     <div class="card"><b>${ks.length}</b><span>Encomendas</span></div>
     <div class="card"><b class="num">${brl(tot)}${aten ? " +?" : ""}</b><span>Total</span></div>
-    <div class="card"><b class="num sobe">${brl(ent)}</b><span>Entradas pagas</span></div>
+    <div class="card"><b class="num sobe">${brl(ent)}</b><span>Já recebido</span></div>
     <div class="card"><b class="num desce">${brl(r2c(tot - ent))}</b><span>Falta receber</span></div>
   </div>`;
 
@@ -2413,14 +2454,14 @@ function renderRelEnc() {
 
   // Encomendas em ordem de horário
   html += `<h3 style="color:var(--vermelho);margin:4px 0 8px">Encomendas por horário</h3>` + ks.map((k) => {
-    const v = encValor(k), pg = k.sinalPago || 0;
+    const v = encValor(k), pg = encRecebido(k);
     return `<div class="rel-enc">
       <div class="hora${k.horario ? "" : " sem"}">${k.horario || "—"}<small>${k.horario ? "retirada" : "sem horário"}</small></div>
       <div class="cab"><b>${codEnc(k)} · ${esc(k.nome)}</b>${encAtencao(k) ? '<span class="pill atencao">💲 Valor a combinar</span>' : ""}<span class="pill st-${k.status}">${STATUS_ENCOMENDA[k.status]}</span></div>
       <div class="info">${k.retirada ? "📍 Retirada: <b>" + esc(k.retirada) + "</b> · " : ""}${k.crianca ? criancaEnc(k) + " · " : ""}${k.tema ? "🎈 " + esc(k.tema) + " · " : ""}📞 ${esc(k.telefone)}${k.bairro ? " · 📍 " + esc(k.bairro) : ""}${k.pagamento ? " · 💳 " + esc(k.pagamento) : ""}</div>
       <div><ul>${k.itens.map((i) => `<li>${i.qtd > 1 ? i.qtd + "× " : ""}${esc(i.nome)}${i.detalhe ? ` <span>– ${esc(i.detalhe)}</span>` : ""}</li>`).join("")}</ul>
         ${k.obs ? `<div class="info" style="margin-top:4px">📝 ${esc(k.obs)}</div>` : ""}${k.nota ? `<div class="info">🔒 ${esc(k.nota)}</div>` : ""}</div>
-      <div class="vals"><span>Total: <b>${brl(v)}${encAtencao(k) ? " + ?" : ""}</b></span><span>Entrada: <b class="sobe">${brl(pg)}</b></span><span>Falta: <b class="${v - pg > 0 ? "desce" : "sobe"}">${v - pg > 0 ? brl(r2c(v - pg)) : "Quitado ✔"}</b></span></div>
+      <div class="vals"><span>Total: <b>${brl(v)}${encAtencao(k) ? " + ?" : ""}</b></span><span>${k.pagoTotal ? "Pago" : "Entrada"}: <b class="sobe">${brl(pg)}</b></span><span>Falta: <b class="${v - pg > 0 ? "desce" : "sobe"}">${v - pg > 0 ? brl(r2c(v - pg)) : "Quitado ✔"}</b></span></div>
     </div>`;
   }).join("") + (canc ? `<p class="dica">${canc} encomenda${canc > 1 ? "s" : ""} cancelada${canc > 1 ? "s" : ""} neste dia (não entram no relatório).</p>` : "");
   $("#relConteudo").innerHTML = html;
@@ -2500,8 +2541,18 @@ async function mudarEtapa(id, para) {
     return enviar({ tipo: "editarEncomenda", id, entradaPaga: true, sinalPago: v }, `Entrada de ${brl(v)} · pedido agendado 📅`);
   }
   if (para === "entregue") {
-    const falta = r2c(encValor(k) - (k.sinalPago || 0));
+    if (encAtencao(k)) {
+      const r = await pedirTexto(`O pedido ${codEnc(k)} ainda tem valor a combinar. Qual o valor final total (R$)?`, k.total ? k.total.toFixed(2).replace(".", ",") : "");
+      if (r == null) return false;
+      const v = lerValor(r);
+      if (v == null || Number.isNaN(v) || v <= 0) { toast("Valor inválido"); return false; }
+      const falta = r2c(v - (k.sinalPago || 0));
+      if (!(await confirmar(`Marcar ${codEnc(k)} como entregue por ${brl(v)}?${falta > 0 ? ` Falta receber ${brl(falta)}.` : ""}`))) return false;
+      return enviar({ tipo: "statusEncomenda", id, status: "entregue", valorCombinado: v }, `Entregue ✔ · ${brl(v)} no faturamento de hoje`);
+    }
+    const falta = r2c(encValor(k) - encRecebido(k));
     if (!(await confirmar(`Marcar ${codEnc(k)} como entregue?${falta > 0 ? ` Falta receber ${brl(falta)}.` : ""}`))) return false;
+    return enviar({ tipo: "statusEncomenda", id, status: "entregue" }, `Entregue ✔ · ${brl(encValor(k))} no faturamento de hoje`);
   }
   if (para === "cancelado") {
     const motivo = await pedirMotivoCancelamento(k);
@@ -2533,6 +2584,7 @@ function renderPedido() {
     </div>
     <div class="card ped-etapas">
       <div class="trilha">${TRILHA.map((st) => ETAPAS.find((e) => e.status === st)).map((e, i) => `<button type="button" data-etapa="${e.status}" class="${e.status === k.status ? "atual" : i < idx && k.status !== "cancelado" ? "feito" : ""}" style="--c:${e.cor}"><i>${i < idx && k.status !== "cancelado" ? "✔" : i + 1}</i><span>${e.nome}</span></button>`).join("")}</div>
+      ${k.status === "entregue" ? `<div class="cancel-box" style="background:var(--ok-bg);color:var(--ok)">✔ <b>Entregue</b>${k.entregueEm ? " em " + dataHora(k.entregueEm) : ""} · total <b>${brl(encValor(k))}</b>${k.sinalPago ? ` (entrada ${brl(k.sinalPago)} + restante ${brl(r2c(encValor(k) - k.sinalPago))})` : ""}</div>` : ""}
       ${k.status === "cancelado" ? `<div class="cancel-box">✕ <b>Encomenda cancelada</b>${k.motivoCancelamento ? ` · Motivo: <b>${esc(k.motivoCancelamento)}</b>` : ""}${k.canceladaEm ? ` · ${dataHora(k.canceladaEm)}` : ""}</div>` : ""}
       <div class="dica" style="margin-top:6px">Toque numa etapa para mudar. <a href="#" data-etapa="cancelado" style="color:var(--zero)">${k.status === "cancelado" ? "" : "Cancelar encomenda"}</a></div>
     </div>
@@ -2569,7 +2621,8 @@ function renderPedido() {
               <label class="entrada-ok"><input type="checkbox" id="eEntOk" ${k.sinalPago != null ? "checked" : ""}> Entrada paga</label>
               <input type="text" class="dinheiro" inputmode="decimal" id="eSinal" placeholder="${sinal.toFixed(2).replace(".", ",")}" value="${k.sinalPago != null ? k.sinalPago.toFixed(2).replace(".", ",") : ""}" aria-label="Valor da entrada">
             </div>
-            <div class="falta" id="eFalta"></div>
+            <label class="entrada-ok pago-ok${k.pagoTotal ? " on" : ""}"><input type="checkbox" id="ePago" ${k.pagoTotal ? "checked" : ""} ${k.status === "cancelado" ? "disabled" : ""}> ✅ Pedido pago <span class="dica" style="font-weight:700">${k.pagoTotal ? (k.pagoEm ? "· restante recebido em " + dataCurta(new Date(k.pagoEm)) : "") : "· marque quando o restante for recebido"}</span></label>
+      <div class="falta" id="eFalta"></div>
           </div>
           <label style="margin-top:12px">Anotação interna<input type="text" id="eNota" maxlength="500" value="${esc(k.nota || "")}" placeholder="Ex.: cliente vai buscar com Uber"></label>
           <div class="acoes" style="margin-top:12px">
@@ -2594,10 +2647,12 @@ function renderPedido() {
     const ok = $("#eEntOk").checked, ent = valorDe("#eSinal"), tot = totalAtual();
     $("#eSinal").disabled = !ok;
     if (Number.isNaN(ent)) return ($("#eFalta").innerHTML = '<span class="desce">Valor da entrada inválido</span>');
-    const pago = ok ? ent || 0 : 0, falta = r2c(tot - pago);
+    const pagoTudo = $("#ePago").checked;
+    const pago = pagoTudo ? tot : ok ? ent || 0 : 0, falta = r2c(tot - pago);
     const aCombinar = encAtencao(k) && !(valorDe("#eValor") > 0);
     $("#eFalta").innerHTML = `<div><span>Total da encomenda</span><b class="num">${brl(tot)}${encAtencao(k) && !$("#eValor")?.value ? " + ?" : ""}</b></div>
-      <div><span>Entrada paga</span><b class="num sobe">− ${brl(pago)}</b></div>
+      <div><span>Entrada paga${k.sinalEm && ok ? " em " + dataCurta(new Date(k.sinalEm)) : ""}</span><b class="num sobe">− ${brl(ok ? ent || 0 : 0)}</b></div>
+      ${pagoTudo ? `<div><span>Restante pago${k.pagoEm ? " em " + dataCurta(new Date(k.pagoEm)) : ""}</span><b class="num sobe">− ${brl(r2c(tot - (ok ? ent || 0 : 0)))}</b></div>` : ""}
       <div class="f"><span>Falta pagar</span><b class="num ${falta > 0 || aCombinar ? "desce" : "sobe"}">${aCombinar ? (falta > 0 ? brl(falta) + " + valor a combinar" : "💲 valor a combinar") : falta > 0 ? brl(falta) : falta < 0 ? "Troco " + brl(-falta) : "Quitado ✔"}</b></div>`;
   };
   $("#eEntOk").onchange = () => {
@@ -2605,13 +2660,23 @@ function renderPedido() {
     atualizarFalta(); if ($("#eEntOk").checked) $("#eSinal").focus();
   };
   $("#eSinal").oninput = atualizarFalta;
+  $("#ePago").onchange = async () => {
+    const on = $("#ePago").checked;
+    const ok = $("#eEntOk").checked, s2 = valorDe("#eSinal"), v = $("#eValor") ? valorDe("#eValor") : undefined;
+    const tot = totalAtual(), resto = r2c(tot - (ok ? s2 || 0 : 0));
+    if (on && encAtencao(k) && !(v > 0)) { $("#ePago").checked = false; return toast("Informe o valor total combinado antes"); }
+    if (!(await confirmar(on ? `Confirmar que o restante de ${brl(resto)} foi recebido hoje? O pedido fica como pago.` : "Desmarcar \"Pedido pago\"? O restante volta para o previsto.", on ? "Sim, foi pago" : "Desmarcar"))) { $("#ePago").checked = !on; return atualizarFalta(); }
+    const op = { tipo: "editarEncomenda", id, pedidoPago: on, entradaPaga: ok, sinalPago: ok ? s2 : null };
+    if (v !== undefined && !Number.isNaN(v)) op.valorCombinado = v;
+    if (await enviar(op, on ? `✅ Pedido pago · ${brl(resto)} recebido` : "Pedido pago desmarcado")) renderPedido(); else { $("#ePago").checked = !on; atualizarFalta(); }
+  };
   if ($("#eValor")) $("#eValor").oninput = atualizarFalta;
   atualizarFalta();
   $("#eSalvar").onclick = async () => {
     const op = { tipo: "editarEncomenda", id, festa: $("#eFesta").value, horario: $("#eHora").value, nota: $("#eNota").value };
     const ok = $("#eEntOk").checked, s2 = valorDe("#eSinal");
     if (ok && (s2 == null || Number.isNaN(s2) || s2 <= 0)) return toast("Digite o valor da entrada");
-    op.entradaPaga = ok; op.sinalPago = ok ? s2 : null;
+    op.entradaPaga = ok; op.sinalPago = ok ? s2 : null; op.pedidoPago = $("#ePago").checked;
     if ($("#eValor")) { const v = valorDe("#eValor"); if (Number.isNaN(v)) return toast("Confira o valor combinado"); op.valorCombinado = v; }
     if (await enviar(op, "Encomenda salva")) renderPedido();
   };
