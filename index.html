@@ -416,6 +416,9 @@ section[data-aba=novaEnc] .cd,section[data-aba=editarPed] .cd{--cd-topo:52px;--c
 .abas-enc .chip b{background:rgba(0,0,0,.08);border-radius:999px;padding:0 6px;margin-left:2px;font-size:11px}
 .abas-enc .chip.ativa b{background:rgba(255,255,255,.25)}
 .etapa-tit{display:flex;align-items:center;gap:8px;font-weight:800;font-size:14px;margin:14px 0 6px;color:var(--texto)}
+.enc-mes{display:flex;align-items:baseline;gap:10px;margin:12px 0 4px;padding:0 4px 3px;border-bottom:2px solid var(--vermelho);color:var(--vermelho);font-size:13.5px}
+.enc-mes b{font-weight:800}
+.enc-mes span{margin-left:auto;color:var(--suave);font-size:12px;font-weight:700}
 .etapa-tit i{width:10px;height:10px;border-radius:50%;background:var(--c)}
 .etapa-tit span{color:var(--suave);font-weight:700;font-size:12px;margin-left:auto}
 .enc-linha{display:grid;grid-template-columns:78px 118px minmax(120px,1.3fr) minmax(90px,1fr) 190px 150px;gap:10px;align-items:center;background:#fff;border-radius:10px;box-shadow:var(--sombra);padding:6px 10px;margin-bottom:5px;cursor:pointer;font-size:13.5px}
@@ -2553,7 +2556,19 @@ function renderEncomendas() {
     if (atual) html += `<div class="etapa-tit" style="--c:${atual.cor}"><i></i>${atual.ic} ${atual.nome} <span>${ks.length} · ${filtroEnc === "sinal" ? "falta receber " : ""}${brl(soma)}${filtroEnc === "entregue" || filtroEnc === "cancelado" ? " · últimos 30 dias" : ""}</span></div>`;
   }
   ks = ks.filter(casa).sort((a, b) => (filtroEnc === "entregue" || filtroEnc === "cancelado" ? -1 : 1) * ordem(a, b));
-  html += ks.length ? CAB_ENC + ks.map(cartaoEnc).join("") : '<div class="vazio">Nenhuma encomenda nesta etapa.</div>';
+  // separa as linhas por mês da festa
+  const linhas = []; let mesAt = "";
+  for (const k of ks) {
+    const m = k.festa.slice(0, 7);
+    if (!umDia && m !== mesAt) {
+      mesAt = m; const doM = ks.filter((x) => x.festa.slice(0, 7) === m);
+      const nomeM = new Date(m + "-15T12:00:00").toLocaleDateString("pt-BR", { month: "long", year: "numeric" }).replace(" de ", " ");
+      const tot = doM.reduce((t, x) => t + encValor(x), 0);
+      linhas.push(`<div class="enc-mes"><b>${nomeM.charAt(0).toUpperCase() + nomeM.slice(1)}</b><span>${doM.length} ${doM.length === 1 ? "pedido" : "pedidos"} · ${brl(tot)}</span></div>`);
+    }
+    linhas.push(cartaoEnc(k));
+  }
+  html += ks.length ? CAB_ENC + linhas.join("") : '<div class="vazio">Nenhuma encomenda nesta etapa.</div>';
   $("#listaEnc").innerHTML = html;
 }
 
