@@ -2518,13 +2518,16 @@ function renderEncomendas() {
   // Previsto e realizado do mês mostrado no calendário do topo
   const mIni = diaKey(mesBanner), mFim = diaKey(new Date(mesBanner.getFullYear(), mesBanner.getMonth() + 1, 1));
   const doMes = todas.filter((k) => k.festa >= mIni && k.festa < mFim && k.status !== "cancelado");
-  const previsto = doMes.filter((k) => k.status !== "entregue" && !k.pagoTotal).reduce((t, k) => t + Math.max(0, encValor(k) - (k.sinalPago || 0)), 0);
-  const realizado = encomendasFaturadas().filter((x) => x.dia >= mIni && x.dia < mFim).reduce((t, x) => t + x.total, 0);
+  // Previsto = valor total das encomendas com festa no mês (pagas ou não)
+  // Realizado = quanto dessas encomendas já foi recebido (entrada + restante). Mês fechado e tudo pago: os dois ficam iguais.
+  const recebidoEnc = (k) => (k.pagoTotal || k.status === "entregue" ? encValor(k) : Math.min(k.sinalPago > 0 ? k.sinalPago : 0, encValor(k) || k.sinalPago || 0));
+  const previsto = r2c(doMes.reduce((t, k) => t + encValor(k), 0));
+  const realizado = r2c(doMes.reduce((t, k) => t + recebidoEnc(k), 0));
   const mesCurto = mesBanner.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "");
   $("#resumoEnc").innerHTML = `
     <div class="card clicavel" data-fenc="novo"><b style="color:#d97706">${todas.filter((k) => k.status === "novo").length}</b><span>🔍 A conferir</span></div>
     <div class="card clicavel" data-fenc="sinal"><b style="color:var(--ok)">${todas.filter((k) => k.status === "sinal").length}</b><span>📅 Agendado</span></div>
-    <div class="card"><b class="num">${kBRL(previsto)}</b><span>Previsto (a receber) · ${mesCurto}</span></div>
+    <div class="card"><b class="num">${kBRL(previsto)}</b><span>Previsto (total do mês) · ${mesCurto}</span></div>
     <div class="card"><b class="num sobe">${kBRL(realizado)}</b><span>Realizado (recebido) · ${mesCurto}</span></div>`;
   // Botões das etapas, com a quantidade de pedidos em cada uma
   const limite30 = (() => { const d = new Date(); d.setDate(d.getDate() - 30); return diaKey(d); })();
