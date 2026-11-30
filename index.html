@@ -365,7 +365,7 @@ section[data-aba=inicio]{display:flex;align-items:center;justify-content:center}
 }
 
 /* ============ ENCOMENDAS AGENDADAS ============ */
-section[data-aba=novaEnc] .cd{--cd-topo:52px;--cd-baixo:70px}
+section[data-aba=novaEnc] .cd,section[data-aba=editarPed] .cd{--cd-topo:52px;--cd-baixo:70px}
 .enc-topo{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
 .enc-topo .info{flex:1;min-width:160px;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .enc-topo .link{color:var(--vermelho);font-weight:800}
@@ -522,9 +522,14 @@ section[data-aba=novaEnc] .cd{--cd-topo:52px;--cd-baixo:70px}
 .rel-prod .l{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid var(--linha);font-size:13px}
 .rel-prod .l b{white-space:nowrap}
 .rel-prod .c{font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--dourado);margin:10px 0 2px;grid-column:1/-1}
-.entrada-box{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center;margin-top:8px}
+.entrada-box{display:grid;grid-template-columns:auto 1fr 140px;gap:8px;align-items:center;margin-top:8px}
+.data-rec{font-size:13px!important;padding:6px 8px!important;min-width:0}
+.pago-data{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:var(--suave);margin-top:6px;width:100%}
+.pago-data input{max-width:150px}
+@media (max-width:520px){.entrada-box{grid-template-columns:auto 1fr}.entrada-box .data-rec{grid-column:1/-1}}
 .entrada-ok{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:800;color:var(--texto);white-space:nowrap;cursor:pointer}
 .entrada-ok input{width:22px;height:22px;accent-color:var(--ok)}
+.entrada-ok .pago-data input.data-rec{width:150px;height:auto;accent-color:auto}
 .entrada-box input[type=text]:disabled{opacity:.45}
 .pago-ok{margin-top:10px;padding:10px 12px;border-radius:12px;border:1px dashed var(--ok);background:#fff;flex-wrap:wrap}
 .pago-ok.on{background:var(--ok-bg);border-style:solid}
@@ -583,7 +588,7 @@ section[data-aba=novaEnc] .cd{--cd-topo:52px;--cd-baixo:70px}
   .kanban{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:86%;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}
   .kcol{scroll-snap-align:start}
 }
-@media (min-width:820px){ section[data-aba=novaEnc] .cd{--cd-baixo:14px} }
+@media (min-width:820px){ section[data-aba=novaEnc] .cd,section[data-aba=editarPed] .cd{--cd-baixo:14px} }
 
 /* Navegação inferior (celular) */
 nav.baixo{position:fixed;left:0;right:0;bottom:0;background:#fff;display:grid;grid-template-columns:repeat(6,1fr);box-shadow:0 -2px 14px rgba(139,13,35,.12);padding-bottom:env(safe-area-inset-bottom);z-index:30}
@@ -910,6 +915,12 @@ nav.baixo button.ativa{color:var(--vermelho)}
       <div id="raizNovaEnc"></div>
     </section>
 
+    <!-- ============ EDITAR PEDIDO (só a loja) ============ -->
+    <section data-aba="editarPed" class="hidden" style="max-width:760px;margin:0 auto">
+      <div class="ped-topo"><button type="button" class="btn sec" id="edVoltar">‹ Voltar ao pedido</button><div class="t"><h2 id="edTitulo"></h2><p class="dica">Altere os dados ou inclua/tire itens. Etapa, entrada e pagamentos continuam como estão.</p></div></div>
+      <div id="raizEditar"></div>
+    </section>
+
     <!-- ============ ABA PRODUTOS ============ -->
     <section data-aba="produtos" class="hidden">
       <div class="filtros">
@@ -1150,7 +1161,7 @@ const arred = (v) => Math.round(v * 100) / 100;
 
 // Recebe os itens escolhidos e devolve os itens com nome, detalhe, categoria e preço.
 // Itens "a consultar" ficam com preco = null e consultar = true.
-function calcularPedido(brutos) {
+function calcularPedido(brutos, opc = {}) {
   const C = CARDAPIO, itens = [];
   if (!Array.isArray(brutos) || !brutos.length) throw new Error("Escolha pelo menos um item do cardápio");
   if (brutos.length > 40) throw new Error("Pedido grande demais");
@@ -1182,6 +1193,11 @@ function calcularPedido(brutos) {
       const q = Math.floor(Number(b.qtd));
       if (!u || !(q > 0) || q > 2000) throw new Error("Quantidade inválida");
       itens.push({ cat: u.cat, nome: u.nome, detalhe: "", qtd: q, preco: arred(u.preco * q), consultar: false });
+    } else if (b.tipo === "fixo" && opc.permitirFixo) {
+      // item antigo que não dá para remontar pelo cardápio: mantém como estava (só a loja usa)
+      const i = b.item || {}, preco = i.preco === null || i.preco === undefined ? null : Number(i.preco);
+      if (!cTxt(i.nome) || (preco !== null && (isNaN(preco) || preco < 0))) throw new Error("Item inválido");
+      itens.push({ cat: cTxt(i.cat, 40) || "Outros", nome: cTxt(i.nome, 120), detalhe: cTxt(i.detalhe, 300), qtd: Math.max(1, Math.floor(Number(i.qtd)) || 1), preco: preco === null ? null : arred(preco), consultar: preco === null || !!i.consultar });
     } else throw new Error("Item inválido");
   }
   const total = arred(itens.reduce((s, i) => s + (i.preco || 0), 0));
@@ -1216,13 +1232,54 @@ function montarEncomenda(p, origem) {
   if (erro) throw new Error(erro);
   const festa = String(p.festa);
   const nome = cTxt(p.nome, 80), telefone = cTxt(p.telefone, 30).replace(/[^\d()+\s-]/g, "");
-  const calc = calcularPedido(p.itens);
+  const calc = calcularPedido(p.itens, { permitirFixo: origem === "sistema" });
   return {
+    brutos: limparBrutos(p.itens),
     festa, horario: cTxt(p.horario, 10), retirada: p.retirada, tema: cTxt(p.tema, 80), crianca: cTxt(p.crianca, 80), idade: cTxt(p.idade, 5),
     nome, telefone, bairro: cTxt(p.bairro, 60),
     pagamento: CARDAPIO.pagamentos.includes(p.pagamento) ? p.pagamento : "",
     obs: cTxt(p.obs, 500), itens: calc.itens, total: calc.total, consultar: calc.consultar,
   };
+}
+
+// Guarda as escolhas originais (para a loja poder editar o pedido depois)
+function limparBrutos(lista) {
+  return (lista || []).map((b) => {
+    if (b.tipo === "bolo") return { tipo: "bolo", tamanho: String(b.tamanho), massa: b.massa, recheios: [...(b.recheios || [])] };
+    if (b.tipo === "kit") return { tipo: "kit", massa: b.massa, recheios: [...(b.recheios || [])], docinho: b.docinho };
+    if (b.tipo === "doces") return { tipo: "doces", linha: b.linha, pacote: Number(b.pacote), sabores: [...(b.sabores || [])] };
+    if (b.tipo === "unid") return { tipo: "unid", id: b.id, qtd: Math.floor(Number(b.qtd)) };
+    if (b.tipo === "fixo") { const i = b.item || {}; return { tipo: "fixo", item: { cat: i.cat, nome: i.nome, detalhe: i.detalhe, qtd: i.qtd, preco: i.preco, consultar: !!i.consultar } }; }
+    return null;
+  }).filter(Boolean);
+}
+
+// Remonta as escolhas a partir dos itens já calculados (pedidos antigos, feitos antes de guardar as escolhas)
+function itensParaBrutos(k) {
+  if (Array.isArray(k.brutos) && k.brutos.length) return JSON.parse(JSON.stringify(k.brutos));
+  const C = CARDAPIO, igual = (a, b) => String(a).toLowerCase().trim() === String(b).toLowerCase().trim();
+  const achar = (lista, v) => lista.find((x) => igual(x, v));
+  return (k.itens || []).map((i) => {
+    let b = null;
+    try {
+      if (i.cat === "Bolo") {
+        const t = C.bolo.tamanhos.slice().sort((a, z) => z.nome.length - a.nome.length).find((x) => String(i.nome).startsWith("Bolo " + x.nome));
+        const m = /^Massa (.+?) · (.+?) · /.exec(i.detalhe || "");
+        if (t && m) b = { tipo: "bolo", tamanho: t.id, massa: achar(C.bolo.massas, m[1]), recheios: m[2].split(" + ").map((r) => achar([...C.bolo.recheiosTradicionais, ...C.bolo.recheiosEspeciais], r) || r) };
+      } else if (i.cat === "Kit Festa") {
+        const m = /massa (.+?); (.+?)\) · 25 docinhos de (.+?) · /.exec(i.detalhe || "");
+        if (m) b = { tipo: "kit", massa: achar(C.bolo.massas, m[1]), recheios: m[2].split(" + ").map((r) => achar(C.bolo.recheiosTradicionais, r) || r), docinho: achar(C.doces.tradicional.sabores, m[3]) };
+      } else if (i.cat === C.doces.tradicional.nome || i.cat === C.doces.gourmet.nome) {
+        const linha = i.cat === C.doces.tradicional.nome ? "tradicional" : "gourmet";
+        b = { tipo: "doces", linha, pacote: parseInt(i.nome, 10), sabores: String(i.detalhe || "").split(", ").map((s) => achar(C.doces[linha].sabores, s) || s) };
+      } else {
+        const u = C.unidades.find((x) => x.nome === i.nome && x.cat === i.cat);
+        if (u) b = { tipo: "unid", id: u.id, qtd: i.qtd };
+      }
+      if (b) { const r = calcularPedido([b]).itens[0]; if (r.nome !== i.nome || r.detalhe !== i.detalhe) b = null; }
+    } catch { b = null; }
+    return b || { tipo: "fixo", item: { ...i } };
+  });
 }
 
 // Operações das encomendas (chamadas pelo servidor)
@@ -1299,9 +1356,35 @@ function aplicarEncomenda(e, op) {
       } else if (op.pedidoPago === false && k.pagoTotal) {
         k.pagoTotal = false; k.pagoEm = null; k.pagoNaEntrega = false; k.historico.push({ em: agora, txt: "Pedido pago desmarcado" });
       }
+      // dia em que o dinheiro entrou (pode ser um dia passado, ex.: entrada paga em outubro e lançada agora)
+      const dataRec = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(String(d || "")) ? new Date(d + "T15:00:00.000Z").toISOString() : null); // 12h de Brasília
+      const fmt = (iso) => iso.slice(8, 10) + "/" + iso.slice(5, 7) + "/" + iso.slice(0, 4);
+      const ds = dataRec(op.sinalData);
+      if (ds && k.sinalPago > 0 && (!k.sinalEm || k.sinalEm.slice(0, 10) !== ds.slice(0, 10))) { k.sinalEm = ds; k.historico.push({ em: agora, txt: "Entrada recebida em " + fmt(ds) }); }
+      const dp = dataRec(op.pagoData);
+      if (dp && k.pagoTotal && (!k.pagoEm || k.pagoEm.slice(0, 10) !== dp.slice(0, 10))) { k.pagoEm = dp; k.historico.push({ em: agora, txt: "Restante recebido em " + fmt(dp) }); }
       if (op.festa !== undefined) { if (!/^\d{4}-\d{2}-\d{2}$/.test(op.festa)) throw new Error("Data inválida"); k.festa = op.festa; }
       if (op.horario !== undefined) k.horario = cTxt(op.horario, 10);
       k.historico.push({ em: agora, txt: "Encomenda atualizada" });
+      break;
+    }
+    case "alterarPedido": {
+      // só a loja: troca dados da festa e itens, mantendo etapa, pagamentos e histórico
+      const k = achar(op.id);
+      const n = montarEncomenda(op.pedido || {}, "sistema");
+      const antes = k.valorCombinado != null ? k.valorCombinado : k.total, totalAntes = k.total || 0;
+      Object.assign(k, n);
+      let txt = "Pedido alterado pela loja";
+      if (!k.consultar) k.valorCombinado = null;
+      // valor combinado: soma (ou tira) a diferença dos itens com preço que entraram/saíram
+      else if (k.valorCombinado != null) k.valorCombinado = Math.max(0, arred(k.valorCombinado + (k.total - totalAntes)));
+      const depois = k.valorCombinado != null ? k.valorCombinado : k.total;
+      if (depois !== antes) {
+        txt += ` · total de ${antes.toFixed(2).replace(".", ",")} para ${depois.toFixed(2).replace(".", ",")}`;
+        if (k.pagoTotal && depois > antes && k.status !== "entregue") { k.pagoTotal = false; k.pagoEm = null; k.pagoNaEntrega = false; txt += " · \"Pedido pago\" desmarcado (falta a diferença)"; }
+      }
+      if (k.consultar && k.valorCombinado != null) txt += " · confira o valor combinado";
+      k.historico.push({ em: agora, txt });
       break;
     }
     case "apagarEncomenda":
@@ -1377,15 +1460,20 @@ function montarCardapio(raiz, opcoes) {
   let dados = { ...DADOS_VAZIOS };
   let sel = { tamanho: "", massa: "", recheios: [], kitMassa: "", kitRecheios: [], kitDocinho: "", trad: { pacote: 25, sabores: [] }, gourmet: { pacote: 25, sabores: [] } };
   const $c = (s) => raiz.querySelector(s);
+  const rotuloEnviar = opcoes.rotuloEnviar || (modo === "cliente" ? "Enviar pedido" : "Salvar encomenda");
 
-  if (modo === "cliente") {
+  const editando = !!opcoes.inicial;
+  if (editando) {
+    dados = { ...dados, ...opcoes.inicial.dados };
+    for (const b of opcoes.inicial.brutos || []) { if (b.tipo === "unid") unid[b.id] = (unid[b.id] || 0) + Number(b.qtd); else entradas.push(b); }
+  } else if (modo === "cliente") {
     try { const r = JSON.parse(localStorage.getItem(RASCUNHO)); if (r) { entradas = r.entradas || []; unid = r.unid || {}; dados = { ...dados, ...(r.dados || {}) }; } } catch {}
   }
   const salvarRascunho = () => { if (modo === "cliente") try { localStorage.setItem(RASCUNHO, JSON.stringify({ entradas, unid, dados })); } catch {} };
   const limparRascunho = () => { try { localStorage.removeItem(RASCUNHO); } catch {} };
 
   const itensBrutos = () => [...entradas, ...Object.entries(unid).filter(([, q]) => q > 0).map(([id, qtd]) => ({ tipo: "unid", id, qtd }))];
-  const calc = () => { const b = itensBrutos(); if (!b.length) return { itens: [], total: 0, consultar: false }; try { return calcularPedido(b); } catch { return { itens: [], total: 0, consultar: false }; } };
+  const calc = () => { const b = itensBrutos(); if (!b.length) return { itens: [], total: 0, consultar: false }; try { return calcularPedido(b, { permitirFixo: modo === "sistema" }); } catch { return { itens: [], total: 0, consultar: false }; } };
   const hoje = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
 
   const chips = (lista, escolhidos, attr, extra = () => "") => lista.map((v) => `<button type="button" class="cd-chip${escolhidos.includes(v) ? " on" : ""}" data-${attr}="${cdEsc(v)}">${cdEsc(v)}${extra(v)}</button>`).join("");
@@ -1451,16 +1539,16 @@ function montarCardapio(raiz, opcoes) {
           <div class="cd-rv">${i.consultar ? '<span class="cd-alerta">⚠️ a consultar</span>' : cdBRL(i.preco)}</div>
           <button type="button" class="cd-x" data-rem="${b.tipo === "unid" ? "u:" + b.id : "e:" + entradas.indexOf(b)}" aria-label="Tirar">✕</button></div>`; });
     }
-    return `<div class="cd-sec cd-resumo" id="cd-resumo"><h2>🧾 Seu pedido</h2>
+    return `<div class="cd-sec cd-resumo" id="cd-resumo"><h2>🧾 ${editando ? "Itens do pedido" : "Seu pedido"}</h2>${editando ? '<p class="cd-sub">Para incluir, escolha nos itens do cardápio abaixo e toque em Adicionar. Para tirar, toque no ✕.</p>' : ""}
       ${lista || '<p class="cd-vazio">Nenhum item ainda. Escolha acima o que você quer.</p>'}
       <div class="cd-total"><span>Total${r.consultar ? " (sem itens a consultar)" : ""}</span><b>${cdBRL(r.total)}</b></div>
-      ${r.consultar ? '<div class="cd-aviso">⚠️ <b>Seu pedido possui valores a confirmar.</b> Vamos te passar o valor final.</div>' : ""}
+      ${r.consultar ? (modo === "cliente" ? '<div class="cd-aviso">⚠️ <b>Seu pedido possui valores a confirmar.</b> Vamos te passar o valor final.</div>' : '<div class="cd-aviso">💲 <b>Possui valores a combinar.</b> Confira o valor combinado na página do pedido.</div>') : ""}
       <div class="cd-passo"><b>Forma de pagamento</b></div><div class="cd-linha">${chips(C.pagamentos, [dados.pagamento], "pag")}</div>
       <label class="cd-campo">Observações<textarea id="cd-obs" rows="3" maxlength="500" placeholder="Ex.: escrever 'Parabéns Ana' no bolo, topo de bolo, alergias…">${cdEsc(dados.obs)}</textarea></label>
       <div class="cd-regras"><b>Regras</b>${C.regras.map((x) => `<div>• ${x}</div>`).join("")}<b style="margin-top:6px">Retirada no endereço</b><div>📍 ${C.retirada}</div><div class="cd-mini">${C.obsRetirada}</div></div>
       <input type="text" id="cd-site" name="site" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">
       <div class="cd-erro" id="cd-erro"></div>
-      <button type="button" class="cd-btn cd-enviar" data-acao="enviar">${modo === "cliente" ? "Enviar pedido" : "Salvar encomenda"}</button>
+      <button type="button" class="cd-btn cd-enviar" data-acao="enviar">${rotuloEnviar}</button>
     </div>`;
   }
 
@@ -1481,10 +1569,11 @@ function montarCardapio(raiz, opcoes) {
           <label class="cd-campo" style="--m:3;--d:2">Bairro *<input type="text" id="cd-bairro" maxlength="60" value="${cdEsc(dados.bairro)}"></label>
         </div>
       </div>
+      ${editando ? htmlResumo() : ""}
       <nav class="cd-nav">${CD_CATS.map((c) => `<button type="button" data-ir-cat="${c.id}">${c.ic} ${c.nome}</button>`).join("")}</nav>
       ${htmlBolo()}${htmlDoces("tradicional")}${htmlDoces("gourmet")}
       ${htmlUnid("Brownie", "🍫")}${htmlUnid("Cupcake", "🧁", '<p class="cd-sub">Pequeno R$ 3,50 · Grande R$ 5,00</p>')}${htmlUnid("Bem casado", "💝", '<p class="cd-sub">Tamanho 6x6cm</p>')}
-      ${htmlKit()}${htmlResumo()}
+      ${htmlKit()}${editando ? "" : htmlResumo()}
       <button type="button" class="cd-barra${n ? "" : " cd-oculta"}" data-acao="verResumo"><span>🛒 ${n} ${n === 1 ? "item" : "itens"}</span><span>${cdBRL(r.total)}${r.consultar ? " ⚠️" : ""} · Ver pedido ›</span></button>
     </div>`;
     salvarRascunho();
@@ -1563,9 +1652,10 @@ function montarCardapio(raiz, opcoes) {
       t.disabled = true; t.textContent = "Enviando…";
       try {
         const enc = await opcoes.enviar({ ...dados, itens: itensBrutos() }, $c("#cd-site").value);
+        if (editando) { if (opcoes.aposSalvar) opcoes.aposSalvar(enc); return; }
         limparRascunho(); entradas = []; unid = {}; dados = { ...DADOS_VAZIOS };
         sucesso(enc);
-      } catch (err) { erroEl.textContent = err.message; t.disabled = false; t.textContent = modo === "cliente" ? "Enviar pedido" : "Salvar encomenda"; }
+      } catch (err) { erroEl.textContent = err.message; t.disabled = false; t.textContent = rotuloEnviar; }
     }
   });
 
@@ -2718,7 +2808,7 @@ function renderPedido() {
           </div>
         </div>
         <div class="card bloco">
-          <h3>🧾 Itens do pedido</h3>
+          <h3 style="display:flex;justify-content:space-between;align-items:center;gap:8px">🧾 Itens do pedido <button type="button" class="btn sec" id="eEditar" style="padding:6px 12px;font-size:13px">✏️ Editar / incluir itens</button></h3>
           ${cats.map((c) => `<div class="det-cat">${ICONE_CAT[c] || ""} ${esc(c)}</div>` + k.itens.filter((i) => i.cat === c).map((i) => `<div class="det-item"><div><b>${i.qtd > 1 ? i.qtd + "× " : ""}${esc(i.nome)}</b>${i.detalhe ? `<span>${esc(i.detalhe)}</span>` : ""}</div><b class="num" style="white-space:nowrap">${i.consultar ? '<span class="pill atencao">💲 a combinar</span>' : brl(i.preco)}</b></div>`).join("")).join("")}
           ${k.obs ? `<div class="card" style="background:var(--creme);box-shadow:none;margin-top:10px;font-size:13px">📝 ${esc(k.obs)}</div>` : ""}
         </div>
@@ -2733,8 +2823,10 @@ function renderPedido() {
             <div class="entrada-box">
               <label class="entrada-ok"><input type="checkbox" id="eEntOk" ${k.sinalPago != null ? "checked" : ""}> Entrada paga</label>
               <input type="text" class="dinheiro" inputmode="decimal" id="eSinal" placeholder="${sinal.toFixed(2).replace(".", ",")}" value="${k.sinalPago != null ? k.sinalPago.toFixed(2).replace(".", ",") : ""}" aria-label="Valor da entrada">
+              <input type="date" class="data-rec" id="eSinalData" value="${k.sinalEm ? diaKey(new Date(k.sinalEm)) : diaKey(new Date())}" title="Dia em que a entrada foi recebida" aria-label="Dia em que a entrada foi recebida">
             </div>
-            <label class="entrada-ok pago-ok${k.pagoTotal ? " on" : ""}"><input type="checkbox" id="ePago" ${k.pagoTotal ? "checked" : ""} ${k.status === "cancelado" ? "disabled" : ""}> ✅ Pedido pago <span class="dica" style="font-weight:700">${k.pagoTotal ? (k.pagoEm ? "· restante recebido em " + dataCurta(new Date(k.pagoEm)) : "") : "· marque quando o restante for recebido"}</span></label>
+            <label class="entrada-ok pago-ok${k.pagoTotal ? " on" : ""}"><input type="checkbox" id="ePago" ${k.pagoTotal ? "checked" : ""} ${k.status === "cancelado" ? "disabled" : ""}> ✅ Pedido pago <span class="dica" style="font-weight:700">${k.pagoTotal ? (k.pagoEm ? "· restante recebido em " + dataCurta(new Date(k.pagoEm)) : "") : "· marque quando o restante for recebido"}</span>
+              <span class="pago-data">Recebido em <input type="date" class="data-rec" id="ePagoData" value="${k.pagoEm ? diaKey(new Date(k.pagoEm)) : diaKey(new Date())}"></span></label>
       <div class="falta" id="eFalta"></div>
           </div>
           <label style="margin-top:12px">Anotação interna<input type="text" id="eNota" maxlength="500" value="${esc(k.nota || "")}" placeholder="Ex.: cliente vai buscar com Uber"></label>
@@ -2758,7 +2850,7 @@ function renderPedido() {
   const totalAtual = () => { const v = $("#eValor") ? valorDe("#eValor") : null; return v != null && !Number.isNaN(v) ? v : (k.valorCombinado != null ? k.valorCombinado : k.total); };
   const atualizarFalta = () => {
     const ok = $("#eEntOk").checked, ent = valorDe("#eSinal"), tot = totalAtual();
-    $("#eSinal").disabled = !ok;
+    $("#eSinal").disabled = !ok; $("#eSinalData").disabled = !ok;
     if (Number.isNaN(ent)) return ($("#eFalta").innerHTML = '<span class="desce">Valor da entrada inválido</span>');
     const pagoTudo = $("#ePago").checked;
     const pago = pagoTudo ? tot : ok ? ent || 0 : 0, falta = r2c(tot - pago);
@@ -2778,8 +2870,9 @@ function renderPedido() {
     const ok = $("#eEntOk").checked, s2 = valorDe("#eSinal"), v = $("#eValor") ? valorDe("#eValor") : undefined;
     const tot = totalAtual(), resto = r2c(tot - (ok ? s2 || 0 : 0));
     if (on && encAtencao(k) && !(v > 0)) { $("#ePago").checked = false; return toast("Informe o valor total combinado antes"); }
-    if (!(await confirmar(on ? `Confirmar que o restante de ${brl(resto)} foi recebido hoje? O pedido fica como pago.` : "Desmarcar \"Pedido pago\"? O restante volta para o previsto.", on ? "Sim, foi pago" : "Desmarcar"))) { $("#ePago").checked = !on; return atualizarFalta(); }
-    const op = { tipo: "editarEncomenda", id, pedidoPago: on, entradaPaga: ok, sinalPago: ok ? s2 : null };
+    const dPago = $("#ePagoData").value || diaKey(new Date());
+    if (!(await confirmar(on ? `Confirmar que o restante de ${brl(resto)} foi recebido em ${dataCurta(new Date(dPago + "T12:00:00"))}? O pedido fica como pago.` : "Desmarcar \"Pedido pago\"? O restante volta para o previsto.", on ? "Sim, foi pago" : "Desmarcar"))) { $("#ePago").checked = !on; return atualizarFalta(); }
+    const op = { tipo: "editarEncomenda", id, pedidoPago: on, entradaPaga: ok, sinalPago: ok ? s2 : null, sinalData: $("#eSinalData").value, pagoData: dPago };
     if (v !== undefined && !Number.isNaN(v)) op.valorCombinado = v;
     if (await enviar(op, on ? `✅ Pedido pago · ${brl(resto)} recebido` : "Pedido pago desmarcado")) renderPedido(); else { $("#ePago").checked = !on; atualizarFalta(); }
   };
@@ -2790,13 +2883,36 @@ function renderPedido() {
     const ok = $("#eEntOk").checked, s2 = valorDe("#eSinal");
     if (ok && (s2 == null || Number.isNaN(s2) || s2 <= 0)) return toast("Digite o valor da entrada");
     op.entradaPaga = ok; op.sinalPago = ok ? s2 : null; op.pedidoPago = $("#ePago").checked;
+    op.sinalData = $("#eSinalData").value; op.pagoData = $("#ePagoData").value;
     if ($("#eValor")) { const v = valorDe("#eValor"); if (Number.isNaN(v)) return toast("Confira o valor combinado"); op.valorCombinado = v; }
-    if (await enviar(op, "Encomenda salva")) renderPedido();
+    if (await enviar(op, "Encomenda salva")) irPara("encomendas");
   };
+  $("#eEditar").onclick = () => abrirEdicao(id);
   $("#eApagar").onclick = async () => {
     if (!(await confirmar(`Excluir de vez a encomenda ${codEnc(k)} de ${k.nome}? Isso não pode ser desfeito. (Para guardar no histórico, use Cancelar encomenda.)`, "Excluir"))) return;
     if (await enviar({ tipo: "apagarEncomenda", id }, "Encomenda excluída")) irPara("encomendas");
   };
+}
+
+// Editar o pedido (dados da festa + itens) – só pela loja
+function abrirEdicao(id) {
+  const k = estado.encomendas.find((x) => x.id === id); if (!k) return;
+  irPara("editarPed");
+  $("#tituloPag").textContent = "Editar pedido " + codEnc(k);
+  $("#edTitulo").textContent = `Editar pedido ${codEnc(k)} · ${k.nome}`;
+  $("#edVoltar").onclick = () => modalEncomenda(id);
+  const raiz = $("#raizEditar"); raiz.innerHTML = "";
+  const caixa = document.createElement("div"); raiz.appendChild(caixa);
+  const dados = {}; for (const c of ["festa", "horario", "retirada", "tema", "crianca", "idade", "nome", "telefone", "bairro", "pagamento", "obs"]) dados[c] = k[c] ?? "";
+  montarCardapio(caixa, {
+    modo: "sistema", aviso: toast, rotuloEnviar: "Salvar alterações",
+    inicial: { dados, brutos: itensParaBrutos(k) },
+    async enviar(pedido) {
+      if (!(await enviar({ tipo: "alterarPedido", id, pedido }, "Pedido alterado"))) throw new Error("Não foi possível salvar. Confira os dados e a internet.");
+      return estado.encomendas.find((x) => x.id === id);
+    },
+    aposSalvar: () => irPara("encomendas"),
+  });
 }
 
 let formNovaEnc = null;
@@ -3091,7 +3207,7 @@ function modalProduto(id) {
 function irPara(id) {
   aba = id;
   const a = ABAS.find((x) => x.id === id);
-  $("#tituloPag").textContent = a ? a.nome : ({ config: "Configurações", novaEnc: "Nova encomenda", relEnc: "Relatório do dia", pedido: "Pedido" }[id] || "");
+  $("#tituloPag").textContent = a ? a.nome : ({ config: "Configurações", novaEnc: "Nova encomenda", editarPed: "Editar pedido", relEnc: "Relatório do dia", pedido: "Pedido" }[id] || "");
   $("#btnMenu").classList.toggle("hidden", id === "inicio");
   document.body.classList.toggle("na-inicio", id === "inicio");
   setTimeout(ajustarInicio, 0);
