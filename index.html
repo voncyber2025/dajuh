@@ -331,6 +331,39 @@ section[data-aba=inicio]{display:flex;align-items:center;justify-content:center}
 .cd-falta,.cd-falta input{border-color:#c01f3a!important;box-shadow:0 0 0 3px rgba(192,31,58,.15);border-radius:12px}
 .cd-g-crianca{grid-template-columns:1fr 100px}
 
+/* ---- compacto ---- */
+.cd{gap:8px}
+.cd-sec{border-radius:12px;padding:10px 12px 12px}
+.cd-sec h2{font-size:16px;margin:0 0 4px}
+.cd-sub{font-size:12px;margin:0 0 6px}
+.cd-form{display:grid;grid-template-columns:repeat(6,1fr);gap:6px 8px}
+.cd-form>.cd-campo{grid-column:span var(--m,6);margin:0;min-width:0}
+.cd-campo{font-size:11.5px;gap:2px;margin-bottom:6px}
+.cd-campo input,.cd-campo textarea{border-radius:8px;padding:6px 9px;font-size:14px;min-height:34px}
+.cd-campo .cd-linha .cd-chip{padding:6px 12px}
+.cd-nav button{padding:6px 11px;font-size:12.5px}
+.cd-rot{font-size:10.5px;margin:6px 0 4px}
+.cd-linha{gap:5px}
+.cd-chip{padding:5px 10px;font-size:12.5px;border-radius:8px}
+.cd-grade{gap:5px}
+.cd-op{border-radius:8px;padding:5px 3px;gap:0}
+.cd-op b{font-size:12.5px}
+.cd-op span{font-size:11px}
+.cd-add{margin-top:8px;padding-top:8px}
+.cd-preco{font-size:16px}
+.cd-btn{border-radius:10px;padding:9px 14px;font-size:14px}
+.cd-un{padding:5px 0}
+.cd-un b{font-size:13px}
+.cd-step button{width:30px;height:30px;border-radius:8px;font-size:16px}
+.cd-step input{width:42px;padding:4px 2px;font-size:14px;border-radius:8px}
+.cd-passo{margin:8px 0 4px;font-size:13px}
+@media (min-width:820px){
+  .cd-form{grid-template-columns:repeat(12,1fr)}
+  .cd-form>.cd-campo{grid-column:span var(--d,12)}
+  .cd-grade{grid-template-columns:repeat(9,1fr)}
+  .cd-grade.tres{grid-template-columns:repeat(3,1fr)}
+}
+
 /* ============ ENCOMENDAS AGENDADAS ============ */
 section[data-aba=novaEnc] .cd{--cd-topo:52px;--cd-baixo:70px}
 .enc-topo{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
@@ -1436,20 +1469,16 @@ function montarCardapio(raiz, opcoes) {
     raiz.innerHTML = `<div class="cd">
       <div class="cd-sec" id="cd-dados"><h2>📅 Dados da festa</h2>
         <p class="cd-sub">Todos os campos são obrigatórios.</p>
-        <div class="cd-g2">
-          <label class="cd-campo">Data da festa *<input type="date" id="cd-festa" min="${modo === "cliente" ? hoje() : ""}" value="${cdEsc(dados.festa)}"></label>
-          <label class="cd-campo">Horário de retirada *<input type="time" id="cd-horario" value="${cdEsc(dados.horario)}"></label>
-        </div>
-        <div class="cd-campo" id="cd-retirada">Local de retirada *<div class="cd-linha">${chips(C.locaisRetirada, [dados.retirada], "ret")}</div></div>
-        <label class="cd-campo">Tema da festa *<input type="text" id="cd-tema" maxlength="80" placeholder="Ex.: Frozen, Futebol, Jardim…" value="${cdEsc(dados.tema)}"></label>
-        <div class="cd-g2 cd-g-crianca">
-          <label class="cd-campo">Nome da criança *<input type="text" id="cd-crianca" maxlength="80" value="${cdEsc(dados.crianca)}"></label>
-          <label class="cd-campo">Idade *<input type="number" id="cd-idade" min="0" max="120" inputmode="numeric" placeholder="anos" value="${cdEsc(dados.idade)}"></label>
-        </div>
-        <label class="cd-campo">Nome do cliente *<input type="text" id="cd-nome" maxlength="80" autocomplete="name" value="${cdEsc(dados.nome)}"></label>
-        <div class="cd-g2">
-          <label class="cd-campo">Telefone (WhatsApp) *<input type="tel" id="cd-telefone" maxlength="30" inputmode="tel" autocomplete="tel" placeholder="(21) 90000-0000" value="${cdEsc(dados.telefone)}"></label>
-          <label class="cd-campo">Bairro *<input type="text" id="cd-bairro" maxlength="60" value="${cdEsc(dados.bairro)}"></label>
+        <div class="cd-form">
+          <label class="cd-campo" style="--m:3;--d:3">Data da festa *<input type="date" id="cd-festa" min="${modo === "cliente" ? hoje() : ""}" value="${cdEsc(dados.festa)}"></label>
+          <label class="cd-campo" style="--m:3;--d:2">Horário *<input type="time" id="cd-horario" value="${cdEsc(dados.horario)}"></label>
+          <div class="cd-campo" id="cd-retirada" style="--m:6;--d:3">Local de retirada *<div class="cd-linha">${chips(C.locaisRetirada, [dados.retirada], "ret")}</div></div>
+          <label class="cd-campo" style="--m:6;--d:4">Tema da festa *<input type="text" id="cd-tema" maxlength="80" placeholder="Ex.: Frozen, Futebol…" value="${cdEsc(dados.tema)}"></label>
+          <label class="cd-campo" style="--m:4;--d:3">Nome da criança *<input type="text" id="cd-crianca" maxlength="80" value="${cdEsc(dados.crianca)}"></label>
+          <label class="cd-campo" style="--m:2;--d:1">Idade *<input type="number" id="cd-idade" min="0" max="120" inputmode="numeric" placeholder="anos" value="${cdEsc(dados.idade)}"></label>
+          <label class="cd-campo" style="--m:6;--d:3">Nome do cliente *<input type="text" id="cd-nome" maxlength="80" autocomplete="name" value="${cdEsc(dados.nome)}"></label>
+          <label class="cd-campo" style="--m:3;--d:3">WhatsApp *<input type="tel" id="cd-telefone" maxlength="30" inputmode="tel" autocomplete="tel" placeholder="(21) 90000-0000" value="${cdEsc(dados.telefone)}"></label>
+          <label class="cd-campo" style="--m:3;--d:2">Bairro *<input type="text" id="cd-bairro" maxlength="60" value="${cdEsc(dados.bairro)}"></label>
         </div>
       </div>
       <nav class="cd-nav">${CD_CATS.map((c) => `<button type="button" data-ir-cat="${c.id}">${c.ic} ${c.nome}</button>`).join("")}</nav>
